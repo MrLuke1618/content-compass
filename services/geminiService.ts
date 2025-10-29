@@ -885,13 +885,22 @@ function enqueueRequest<T>(requestFn: () => Promise<T>): Promise<T> {
 
 // --- END: Rate Limiting Queue Implementation ---
 
+let geminiAI: GoogleGenAI | null = null;
+
+export const initAi = (apiKey: string) => {
+  if (apiKey) {
+    geminiAI = new GoogleGenAI({ apiKey });
+  } else {
+    geminiAI = null;
+  }
+};
 
 const getAi = () => {
-  if (!process.env.API_KEY) {
-    throw new Error("API_KEY environment variable not set");
+  if (!geminiAI) {
+    throw new Error("API_KEY_MISSING");
   }
-  return new GoogleGenAI({ apiKey: process.env.API_KEY });
-}
+  return geminiAI;
+};
 
 export const generate = async (
   mode: Mode, 
@@ -983,7 +992,7 @@ export const generate = async (
     return JSON.parse(response.text);
   } catch (error) {
     console.error("Error generating content:", error);
-    throw new Error(`Failed to generate ${mode} from Gemini API.`);
+    throw error;
   }
 };
 
@@ -1048,7 +1057,7 @@ export const generateFieldSuggestion = async <M extends Mode>(
     return response.text.trim().replace(/^"|"$/g, '');
   } catch (error) {
     console.error("Error generating field suggestion:", error);
-    throw new Error("Failed to generate field suggestion from Gemini API.");
+    throw error;
   }
 };
 
@@ -1210,7 +1219,7 @@ export const generateAllSuggestions = async (mode: Mode): Promise<Partial<FormSt
     return JSON.parse(response.text);
   } catch (error) {
     console.error("Error auto-generating form content:", error);
-    throw new Error("Failed to auto-generate form content from Gemini API.");
+    throw error;
   }
 };
 
@@ -1248,7 +1257,7 @@ export const extractInfoFromScript = async (scriptContent: string): Promise<any>
     return JSON.parse(response.text);
   } catch (error) {
     console.error("Error extracting info from script:", error);
-    throw new Error("Failed to extract information from script using Gemini API.");
+    throw error;
   }
 };
 
@@ -1274,7 +1283,7 @@ export const explainText = async (query: string): Promise<{ text: string; source
     return { text: response.text, sources };
   } catch (error) {
     console.error("Error explaining text:", error);
-    throw new Error("Failed to get explanation from Gemini API.");
+    throw error;
   }
 };
 
@@ -1316,6 +1325,6 @@ Generate a JSON object that strictly adheres to the provided schema. Do not add 
     return JSON.parse(response.text);
   } catch (error) {
     console.error("Error getting KPI definition:", error);
-    throw new Error(`Failed to get definition for ${kpiName} from Gemini API.`);
+    throw error;
   }
 };

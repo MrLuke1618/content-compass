@@ -5,7 +5,7 @@ import ReactDOM from 'react-dom/client';
 import Header from './components/Header';
 import InputSection from './components/InputSection';
 import ResultsDisplay from './components/ResultsDisplay';
-import { generate, generateAllSuggestions, generateFieldSuggestion, Mode, FormState, extractInfoFromScript } from './services/geminiService';
+import { generate, generateAllSuggestions, generateFieldSuggestion, Mode, FormState, extractInfoFromScript, initAi } from './services/geminiService';
 import { getFullDocumentMarkdown } from './services/markdownService';
 import HelpModal from './components/HelpModal';
 import Footer from './components/Footer';
@@ -14,10 +14,9 @@ import ResearchPanel from './components/ResearchPanel';
 import EcosystemDisplay from './components/EcosystemDisplay';
 import AddPresetModal from './components/AddPresetModal';
 
-// Declare global variables from CDN scripts
-declare var marked: { parse: (markdown: string) => string };
-declare var html2canvas: any;
-declare var jspdf: { jsPDF: any };
+import { marked } from 'marked';
+import html2canvas from 'html2canvas';
+import { jsPDF } from 'jspdf';
 
 
 // FIX: Defined a consistent AIStudio interface within the global scope to resolve TypeScript errors about subsequent property declarations.
@@ -51,6 +50,92 @@ const initialResultsState: Record<Mode, any | null> = {
   email: null,
   brandGuide: null,
 };
+
+// --- START: API Key Modal Component ---
+const ApiKeyModal: React.FC<{
+  isOpen: boolean;
+  onClose: () => void;
+  onSave: (key: string) => void;
+  currentKey: string;
+}> = ({ isOpen, onClose, onSave, currentKey }) => {
+  const [key, setKey] = useState(currentKey);
+
+  useEffect(() => {
+    setKey(currentKey);
+  }, [currentKey, isOpen]);
+
+  if (!isOpen) return null;
+
+  const handleSave = () => {
+    if (key.trim()) {
+      onSave(key.trim());
+    } else {
+      // Clear key if input is empty
+      onSave('');
+    }
+  };
+
+  return (
+    <div
+      className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4"
+      onClick={onClose}
+    >
+      <div
+        className="bg-primary w-full max-w-md rounded-lg border border-border-color shadow-2xl p-6 text-text-primary animate-fade-in-modal"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex justify-between items-center mb-4">
+          <h2 className="text-xl font-bold flex items-center gap-2"><i className="fas fa-key text-secondary"></i> API Key Required</h2>
+          <button onClick={onClose} className="text-text-secondary hover:text-white" aria-label="Close modal">
+            <i className="fas fa-times"></i>
+          </button>
+        </div>
+
+        <p className="text-sm text-text-secondary mb-4">
+          To use this app, please enter your Google AI API key. Your key is stored only in your browser's local storage and is never sent to our servers.
+        </p>
+
+        <div>
+          <label htmlFor="api-key-input" className="block text-sm font-bold text-text-secondary mb-2">
+            Your Gemini API Key
+          </label>
+          <input
+            id="api-key-input"
+            type="password"
+            value={key}
+            onChange={(e) => setKey(e.target.value)}
+            onKeyDown={(e) => { if (e.key === 'Enter') handleSave(); }}
+            placeholder="Enter your API key here"
+            autoFocus
+            className="w-full p-3 bg-[#0d0c1b] border border-border-color rounded-md text-text-primary focus:ring-2 focus:ring-secondary focus:border-transparent transition"
+          />
+        </div>
+        
+        <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener noreferrer" className="inline-block mt-4 w-full text-center bg-secondary/20 text-secondary border border-secondary/50 rounded-lg px-3 py-2 text-sm font-semibold hover:bg-secondary hover:text-white transition-colors">
+            Get a Free API Key from Google AI Studio <i className="fas fa-external-link-alt text-xs ml-1"></i>
+        </a>
+
+        <div className="mt-6 flex justify-end gap-3">
+          <button
+            onClick={onClose}
+            className="px-4 py-2 rounded-lg transition-colors bg-primary/80 border border-border-color text-text-secondary hover:text-text-primary"
+          >
+            Cancel
+          </button>
+          <button
+            onClick={handleSave}
+            className="bg-secondary text-white font-bold py-2 px-5 rounded-lg hover:bg-opacity-90 transition-colors"
+          >
+            Save Key
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+// --- END: API Key Modal Component ---
+
 
 // --- START: Printable PDF Components ---
 
@@ -156,6 +241,22 @@ const App: React.FC = () => {
   // Presets State
   const [presets, setPresets] = useState<string[]>(['Shopify', 'General Marketing']);
   const [activePreset, setActivePreset] = useState<string>('Shopify');
+  
+  // API Key State
+  const [apiKey, setApiKey] = useState<string>(() => localStorage.getItem('gemini-api-key') || '');
+  const [isApiKeyModalOpen, setIsApiKeyModalOpen] = useState(false);
+
+  // Initialize Gemini Service on API Key change
+  useEffect(() => {
+    initAi(apiKey);
+  }, [apiKey]);
+  
+  // Check for API key on initial load
+  useEffect(() => {
+      if (!apiKey) {
+          setIsApiKeyModalOpen(true);
+      }
+  }, []);
 
   // Load presets from localStorage
   useEffect(() => {
@@ -200,7 +301,7 @@ const App: React.FC = () => {
   useEffect(() => {
     const body = document.body;
     const html = document.documentElement;
-    const isModalOpen = isResearchPanelOpen || isHelpModalOpen || isAddPresetModalOpen;
+    const isModalOpen = isResearchPanelOpen || isHelpModalOpen || isAddPresetModalOpen || isApiKeyModalOpen;
     if (isModalOpen) {
       body.classList.add('modal-open');
       html.classList.add('modal-open');
@@ -212,10 +313,17 @@ const App: React.FC = () => {
       body.classList.remove('modal-open');
       html.classList.remove('modal-open');
     };
-  }, [isResearchPanelOpen, isHelpModalOpen, isAddPresetModalOpen]);
+  }, [isResearchPanelOpen, isHelpModalOpen, isAddPresetModalOpen, isApiKeyModalOpen]);
 
   const handleCloseHelpModal = () => {
     setIsHelpModalOpen(false);
+  };
+  
+  const handleSaveApiKey = (newKey: string) => {
+    setApiKey(newKey);
+    localStorage.setItem('gemini-api-key', newKey);
+    setIsApiKeyModalOpen(false);
+    setError(null); // Clear errors after saving a new key
   };
 
   const handleOperatingModeChange = (mode: OperatingMode) => {
@@ -236,55 +344,46 @@ const App: React.FC = () => {
     }
   };
 
-  const handleSelectApiKey = async () => {
-    if (window.aistudio) {
-        await window.aistudio.openSelectKey();
-        setError(null); // Clear errors after user takes action
-    } else {
-        setError("API Key selection module is not available.");
+  const ensureApiKey = (): boolean => {
+    if (!apiKey) {
+      setIsApiKeyModalOpen(true);
+      return false;
     }
+    return true;
   };
-  
-  const ensureApiKey = async (): Promise<boolean> => {
-    if (!window.aistudio) {
-        setError("API Key selection module is not available.");
-        return false;
-    }
-    try {
-        const hasKey = await window.aistudio.hasSelectedApiKey();
-        if (!hasKey) {
-            await window.aistudio.openSelectKey();
-        }
-        return true;
-    } catch (err) {
-        console.error("Error during API key check:", err);
-        setError("Could not verify API key. Please try again.");
-        return false;
-    }
-  };
-  
+
   const handleApiError = (error: any, actionText: string = "generating content") => {
       console.error(error);
       const errorMessage = error?.message?.toLowerCase() || '';
+      
+      const selectKeyButton = (
+        <button onClick={() => setIsApiKeyModalOpen(true)} className="w-full text-center bg-secondary/20 text-secondary border border-secondary/50 rounded-lg px-3 py-2 text-sm font-semibold hover:bg-secondary hover:text-white transition-colors">
+            <i className="fas fa-key mr-2"></i>Enter/Update API Key
+        </button>
+      );
 
-      if (errorMessage.includes('quota')) {
+      if (errorMessage.includes('api_key_missing')) {
+           setError(
+              <div>
+                  <h4 className="font-bold mb-2">API Key Required</h4>
+                  <p className="text-sm mb-3">Please enter your Google AI API key to continue.</p>
+                  {selectKeyButton}
+              </div>
+          );
+      } else if (errorMessage.includes('quota')) {
           setError(
               <div>
                   <h4 className="font-bold mb-2">Usage Limit Reached</h4>
-                  <p className="text-sm mb-3">You've hit the usage limit for the shared API key. To continue without interruption, please select your own free key from Google AI Studio.</p>
-                  <button onClick={handleSelectApiKey} className="w-full text-center bg-secondary/20 text-secondary border border-secondary/50 rounded-lg px-3 py-2 text-sm font-semibold hover:bg-secondary hover:text-white transition-colors">
-                      <i className="fas fa-key mr-2"></i>Select Your API Key
-                  </button>
+                  <p className="text-sm mb-3">You've likely hit the usage limit for your API key. Please check your Google AI Studio account for details or try a different key.</p>
+                  {selectKeyButton}
               </div>
           );
-      } else if (errorMessage.includes('requested entity was not found')) {
+      } else if (errorMessage.includes('requested entity was not found') || errorMessage.includes('api key not valid')) {
           setError(
               <div>
                   <h4 className="font-bold mb-2">Invalid API Key</h4>
-                  <p className="text-sm mb-3">Your API key appears to be invalid or is not correctly configured. Please select a different one to continue.</p>
-                  <button onClick={handleSelectApiKey} className="w-full text-center bg-secondary/20 text-secondary border border-secondary/50 rounded-lg px-3 py-2 text-sm font-semibold hover:bg-secondary hover:text-white transition-colors">
-                      <i className="fas fa-key mr-2"></i>Select API Key
-                  </button>
+                  <p className="text-sm mb-3">Your API key appears to be invalid or is not correctly configured. Please enter a valid one to continue.</p>
+                  {selectKeyButton}
               </div>
           );
       } else {
@@ -301,7 +400,7 @@ const App: React.FC = () => {
       return;
     }
     
-    if (!(await ensureApiKey())) return;
+    if (!ensureApiKey()) return;
 
     setIsLoading(true);
     setError(null);
@@ -325,6 +424,7 @@ const App: React.FC = () => {
   };
 
   const handleAutoGenerate = async () => {
+    if (!ensureApiKey()) return;
     setIsAutoGenerating(true);
     setError(null);
     try {
@@ -349,8 +449,9 @@ const App: React.FC = () => {
     }
   };
   
-// FIX: Refactored `handleGenerateFieldSuggestion` to use a type-safe switch statement. This resolves a TypeScript error by correctly narrowing the types for the `mode` and `field` before calling the now-generic `generateFieldSuggestion` service function, ensuring that the form context for each mode is correctly typed.
+  // FIX: Refactored `handleGenerateFieldSuggestion` to use an async IIFE. This helps TypeScript's type inference by creating a new scope where the `mode` variable is correctly narrowed, resolving a complex generic type mismatch error when calling `generateFieldSuggestion`.
   const handleGenerateFieldSuggestion = async (mode: Mode, field: string): Promise<void> => {
+    if (!ensureApiKey()) return;
     try {
       const suggestion = await (async () => {
         switch (mode) {
@@ -369,10 +470,12 @@ const App: React.FC = () => {
           default:
             // This will never be hit if `mode` is of type `Mode`, but it's good for type safety
             const _exhaustiveCheck: never = mode;
-            return Promise.reject(new Error(`Unknown mode: ${_exhaustiveCheck}`));
+            throw new Error(`Unknown mode: ${_exhaustiveCheck}`);
         }
       })();
       
+      if (!suggestion) return;
+
       if (
         (mode === 'persona' && (field === 'benefits' || field === 'painPoints')) ||
         (mode === 'brandGuide' && (field === 'values' || field === 'competitors'))
@@ -401,7 +504,7 @@ const App: React.FC = () => {
       setError("No script content to apply.");
       return;
     }
-    if (!(await ensureApiKey())) return;
+    if (!ensureApiKey()) return;
     
     setIsLoading(true);
     setError(null);
@@ -704,7 +807,7 @@ const App: React.FC = () => {
           onHelpClick={() => setIsHelpModalOpen(true)}
           operatingMode={operatingMode}
           onOperatingModeChange={handleOperatingModeChange}
-          onSelectApiKey={handleSelectApiKey}
+          onSelectApiKey={() => setIsApiKeyModalOpen(true)}
           presets={presets}
           activePreset={activePreset}
           onPresetChange={setActivePreset}
@@ -734,7 +837,7 @@ const App: React.FC = () => {
                 onReset={handleResetForm}
                 hasResultForMode={hasResultForMode}
                 activePreset={activePreset}
-                onSelectApiKey={handleSelectApiKey}
+                onSelectApiKey={() => setIsApiKeyModalOpen(true)}
                 onHelpClick={() => setIsHelpModalOpen(true)}
               />
               {error && (
@@ -789,6 +892,12 @@ const App: React.FC = () => {
         </main>
         <Footer />
       </div>
+      <ApiKeyModal
+        isOpen={isApiKeyModalOpen}
+        onClose={() => setIsApiKeyModalOpen(false)}
+        onSave={handleSaveApiKey}
+        currentKey={apiKey}
+      />
       {isHelpModalOpen && <HelpModal onClose={handleCloseHelpModal} />}
       {isAddPresetModalOpen && (
         <AddPresetModal 
