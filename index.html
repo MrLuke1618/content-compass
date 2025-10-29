@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Doc QA Assistant</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <style>
+      body {
+        background-image: linear-gradient(rgba(200, 200, 255, 0.05) 1px, transparent 1px), linear-gradient(90deg, rgba(200, 200, 255, 0.05) 1px, transparent 1px);
+        background-size: 25px 25px;
+      }
+      ::-webkit-scrollbar { width: 8px; }
+      ::-webkit-scrollbar-track { background: #1a163a; }
+      ::-webkit-scrollbar-thumb { background: #4f4a7e; border-radius: 4px; }
+      ::-webkit-scrollbar-thumb:hover { background: #6a63a5; }
+
+      /* Hide scrollbar for Chrome, Safari and Opera */
+      .no-scrollbar::-webkit-scrollbar {
+          display: none;
+      }
+      /* Hide scrollbar for IE, Edge and Firefox */
+      .no-scrollbar {
+          -ms-overflow-style: none;  /* IE and Edge */
+          scrollbar-width: none;  /* Firefox */
+      }
+      /* New style to prevent background scroll when modal is open */
+      body.modal-open, html.modal-open {
+        overflow: hidden;
+      }
+      /* Animation for status text */
+      @keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+      .animate-fade-in { animation: fade-in 0.5s ease-out forwards; }
+
+      /* New style for dropdown options */
+      select option {
+        background: #0d0c1b;
+        color: #E0E0E0;
+      }
+
+      /* Animation for modal */
+      @keyframes fade-in-modal {
+        from { opacity: 0; transform: scale(0.95); }
+        to { opacity: 1; transform: scale(1); }
+      }
+      .animate-fade-in-modal { animation: fade-in-modal 0.2s ease-out forwards; }
+    </style>
+    <script>
+      tailwind.config = {
+        theme: {
+          extend: {
+            colors: {
+              'background': '#0d0c1b',
+              'primary': '#1e1a3a', // Card background
+              'secondary': '#865DFF', // Accent purple
+              'text-primary': '#E0E0E0',
+              'text-secondary': '#a7a3b3',
+              'border-color': '#3a3561',
+            },
+          }
+        }
+      }
+    </script>
+    <!-- Additions for PDF export -->
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+  <script type="importmap">
+{
+  "imports": {
+    "react/": "https://aistudiocdn.com/react@^19.2.0/",
+    "react": "https://aistudiocdn.com/react@^19.2.0",
+    "react-dom/": "https://aistudiocdn.com/react-dom@^19.2.0/",
+    "@google/genai": "https://aistudiocdn.com/@google/genai@^1.27.0",
+    "vite": "https://aistudiocdn.com/vite@^7.1.12",
+    "@vitejs/plugin-react": "https://aistudiocdn.com/@vitejs/plugin-react@^5.1.0"
+  }
+}
+</script>
+  <script type="module" crossorigin src="/content-compass/assets/index-DY241B2e.js"></script>
+</head>
+  <body class="bg-background">
+    <div id="root"></div>
+  </body>
+</html>
