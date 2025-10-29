@@ -14,9 +14,10 @@ import ResearchPanel from './components/ResearchPanel';
 import EcosystemDisplay from './components/EcosystemDisplay';
 import AddPresetModal from './components/AddPresetModal';
 
-import { marked } from 'marked';
-import html2canvas from 'html2canvas';
-import { jsPDF } from 'jspdf';
+// Declare global variables from CDN scripts
+declare var marked: { parse: (markdown: string) => string };
+declare var html2canvas: any;
+declare var jspdf: { jsPDF: any };
 
 
 // FIX: Defined a consistent AIStudio interface within the global scope to resolve TypeScript errors about subsequent property declarations.
@@ -456,17 +457,23 @@ const App: React.FC = () => {
       const suggestion = await (async () => {
         switch (mode) {
           case 'brief':
-            return generateFieldSuggestion(mode, field as keyof FormState['brief'], formState.brief);
+            // FIX: Used indexed access `formState[mode]` to help TypeScript infer the correct type for the context argument.
+            return generateFieldSuggestion(mode, field as keyof FormState['brief'], formState[mode]);
           case 'persona':
-            return generateFieldSuggestion(mode, field as keyof FormState['persona'], formState.persona);
+            // FIX: Used indexed access `formState[mode]` to help TypeScript infer the correct type for the context argument.
+            return generateFieldSuggestion(mode, field as keyof FormState['persona'], formState[mode]);
           case 'script':
-            return generateFieldSuggestion(mode, field as keyof FormState['script'], formState.script);
+            // FIX: Used indexed access `formState[mode]` to help TypeScript infer the correct type for the context argument.
+            return generateFieldSuggestion(mode, field as keyof FormState['script'], formState[mode]);
           case 'campaign':
-            return generateFieldSuggestion(mode, field as keyof FormState['campaign'], formState.campaign);
+            // FIX: Used indexed access `formState[mode]` to help TypeScript infer the correct type for the context argument.
+            return generateFieldSuggestion(mode, field as keyof FormState['campaign'], formState[mode]);
           case 'email':
-            return generateFieldSuggestion(mode, field as keyof FormState['email'], formState.email);
+            // FIX: Used indexed access `formState[mode]` to help TypeScript infer the correct type for the context argument.
+            return generateFieldSuggestion(mode, field as keyof FormState['email'], formState[mode]);
           case 'brandGuide':
-            return generateFieldSuggestion(mode, field as keyof FormState['brandGuide'], formState.brandGuide);
+            // FIX: Used indexed access `formState[mode]` to help TypeScript infer the correct type for the context argument.
+            return generateFieldSuggestion(mode, field as keyof FormState['brandGuide'], formState[mode]);
           default:
             // This will never be hit if `mode` is of type `Mode`, but it's good for type safety
             const _exhaustiveCheck: never = mode;

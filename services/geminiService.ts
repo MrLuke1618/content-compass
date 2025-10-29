@@ -1,3 +1,4 @@
+
 import { GoogleGenAI, Type, GenerateContentResponse } from "@google/genai";
 import { OperatingMode } from "../App";
 
@@ -1029,11 +1030,13 @@ const FIELD_SUGGESTION_PROMPTS = {
   }
 };
 
-// FIX: Made `generateFieldSuggestion` generic (`<M extends Mode>`) to correctly correlate the `mode`, `field`, and `context` types. This change resolves a critical TypeScript error by ensuring that the `field` and `context` parameters are always valid for the given `mode`, thus improving type safety throughout the suggestion generation feature.
-export const generateFieldSuggestion = async <M extends Mode>(
-  mode: M,
-  field: keyof FormState[M],
-  context: Partial<FormState[M]> = {}
+// FIX: Replaced the generic function signature of `generateFieldSuggestion` with a discriminated union for arguments. This resolves a complex TypeScript inference issue in `App.tsx` where the compiler could not unify the different generic calls within a switch statement.
+type GenerateFieldSuggestionArgs = {
+    [K in Mode]: [mode: K, field: keyof FormState[K], context?: Partial<FormState[K]>]
+}[Mode]
+
+export const generateFieldSuggestion = async (
+  ...[mode, field, context]: GenerateFieldSuggestionArgs
 ): Promise<string> => {
   const ai = getAi();
   let prompt = (FIELD_SUGGESTION_PROMPTS[mode] as any)?.[field as string];
@@ -1060,6 +1063,7 @@ export const generateFieldSuggestion = async <M extends Mode>(
     throw error;
   }
 };
+
 
 const AUTO_GENERATE_SCHEMAS = {
   brief: {
