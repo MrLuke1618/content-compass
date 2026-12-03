@@ -14,7 +14,7 @@ const Footer: React.FC = () => {
           LinkedIn
         </a>
       </div>
-      <p>© 2025 Developed by MrLuke1618. All rights reserved.</p>
+      <p>© {new Date().getFullYear() > 2025 ? `2025 - ${new Date().getFullYear()}` : '2025'} Developed by MrLuke1618. All rights reserved.</p>
     </footer>
   );
 };
