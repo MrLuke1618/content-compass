@@ -26,11 +26,11 @@ const TagInput: React.FC<TagInputProps> = ({ tags, setTags, disabled, placeholde
 
   return (
     <div>
-      <div className="flex flex-wrap items-center gap-2 p-2 bg-[#0d0c1b] border border-border-color rounded-md min-h-[48px]">
+      <div className="flex flex-wrap items-center gap-2 p-2 bg-background border border-border-color rounded-md min-h-[48px]">
         {tags.map(tag => (
-          <div key={tag} className="flex items-center gap-2 bg-secondary/50 text-white text-sm px-3 py-1 rounded-full">
+          <div key={tag} className="flex items-center gap-2 bg-secondary/20 border border-secondary/40 text-secondary font-semibold text-sm px-3 py-1 rounded-full">
             <span>{tag}</span>
-            <button onClick={() => removeTag(tag)} disabled={disabled} className="text-white/70 hover:text-white disabled:cursor-not-allowed">
+            <button onClick={() => removeTag(tag)} disabled={disabled} className="text-secondary/80 hover:text-text-primary disabled:cursor-not-allowed">
               <i className="fa-solid fa-times text-xs"></i>
             </button>
           </div>

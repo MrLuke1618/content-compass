@@ -1,96 +1,151 @@
-import React, { useRef, useEffect } from 'react';
+import React from 'react';
 import { OperatingMode } from '../App';
 
 interface HeaderProps {
   onHelpClick: () => void;
   operatingMode: OperatingMode;
   onOperatingModeChange: (mode: OperatingMode) => void;
-  onSelectApiKey: () => void;
+  onOpenResearch: () => void;
   presets: string[];
   activePreset: string;
   onPresetChange: (preset: string) => void;
   onAddPreset: () => void;
 }
 
-const Header: React.FC<HeaderProps> = ({ 
-  onHelpClick, operatingMode, onOperatingModeChange, onSelectApiKey,
-  presets, activePreset, onPresetChange, onAddPreset 
+const Header: React.FC<HeaderProps> = ({
+  onHelpClick,
+  operatingMode,
+  onOperatingModeChange,
+  onOpenResearch,
+  presets,
+  activePreset,
+  onPresetChange,
+  onAddPreset,
 }) => {
-  const selectRef = useRef<HTMLSelectElement>(null);
-  const hiddenOptionRef = useRef<HTMLSpanElement>(null);
-
-  // This effect dynamically adjusts the width of the select input based on the selected text.
-  useEffect(() => {
-    if (selectRef.current && hiddenOptionRef.current) {
-      const selectedOption = selectRef.current.options[selectRef.current.selectedIndex];
-      hiddenOptionRef.current.textContent = selectedOption ? selectedOption.text : '';
-      
-      const textWidth = hiddenOptionRef.current.offsetWidth;
-      const finalWidth = textWidth + 40; // Add padding for UI elements like the dropdown arrow
-      const minWidth = 140; // Ensure it doesn't get too small
-
-      selectRef.current.style.width = `${Math.max(minWidth, finalWidth)}px`;
-    }
-  }, [activePreset, presets]);
-
-  const getSubtitle = (preset: string) => {
-    const lowerPreset = preset.toLowerCase();
-    if (lowerPreset.includes('shopify')) {
-      return 'AI-powered strategies to turn your Shopify products into sales.';
-    }
-    return `AI-powered strategies for your ${preset} needs.`;
-  };
-
   return (
-    <header className="text-white pt-8">
-      {/* This hidden span is used to calculate the correct width for the select input */}
-      <span ref={hiddenOptionRef} className="invisible absolute whitespace-nowrap -z-10 text-sm"></span>
-      
-      <div className="container mx-auto px-4 flex flex-col items-center gap-6">
-        <div className="text-center">
-          <h1 className="text-4xl md:text-5xl font-bold bg-gradient-to-r from-[#BD8AFF] to-[#7A55E8] text-transparent bg-clip-text">
-            Content Compass
-          </h1>
-          <p className="mt-2 text-lg text-text-secondary [text-wrap:balance]">
-            {getSubtitle(activePreset)}
-          </p>
+    <header className="w-full border-b border-border-color bg-primary/70 backdrop-blur-sm">
+      <div className="max-w-[1440px] mx-auto px-4 py-3 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+        {/* Brand & Tactical Subtitle */}
+        <div className="flex items-center justify-between gap-3 min-w-0">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-10 h-10 rounded-xl bg-surface-elevated border border-secondary/50 flex items-center justify-center flex-shrink-0">
+              <i className="fa-solid fa-compass text-secondary text-lg" />
+            </div>
+            <div className="min-w-0">
+              <div className="flex items-center gap-2 flex-wrap">
+                <h1 className="text-xl md:text-2xl font-extrabold tracking-tight text-text-primary">
+                  Content Compass
+                </h1>
+                <span className="text-[11px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-accent-cyan/15 text-accent-cyan border border-accent-cyan/40">
+                  Strategy Command
+                </span>
+              </div>
+              <p className="text-xs md:text-sm text-text-secondary truncate">
+                Pipeline A Step 1 · Brief, Persona, Campaign & Brand Intelligence for {activePreset}
+              </p>
+            </div>
+          </div>
         </div>
 
-        {/* Preset Selector */}
-        <div className="inline-flex items-center gap-1 bg-primary p-1 rounded-lg border border-border-color max-w-full">
-            <label htmlFor="preset-selector" className="text-sm text-text-secondary pl-2 flex items-center gap-2 flex-shrink-0">
-              <i className="fa-solid fa-shapes"></i>
-              <span className="hidden sm:inline">Preset:</span>
-            </label>
-            <select
-              ref={selectRef}
-              id="preset-selector"
-              value={activePreset}
-              onChange={(e) => onPresetChange(e.target.value)}
-              className="bg-primary/50 text-text-primary text-sm rounded-md p-1.5 border-0 focus:ring-2 focus:ring-secondary transition-all duration-200 ease-in-out"
-            >
-              {presets.map(preset => (
-                <option key={preset} value={preset}>{preset}</option>
-              ))}
-            </select>
-            <button 
+        {/* Preset Pills + Operating Modes + Drawer Controls */}
+        <div className="flex flex-wrap items-center gap-2">
+          {/* Preset Pills */}
+          <div className="flex flex-wrap items-center gap-1 bg-background/80 p-1 rounded-lg border border-border-color">
+            {presets.map((preset) => (
+              <button
+                key={preset}
+                type="button"
+                onClick={() => onPresetChange(preset)}
+                className={`px-2.5 py-1 rounded-md text-xs font-semibold transition-colors ${
+                  activePreset === preset
+                    ? 'bg-secondary text-[#090D16] font-bold'
+                    : 'text-text-secondary hover:text-text-primary hover:bg-surface-elevated'
+                }`}
+              >
+                {preset}
+              </button>
+            ))}
+            <button
+              type="button"
               onClick={onAddPreset}
-              className="px-2.5 py-1.5 text-text-secondary hover:text-secondary rounded-md transition-colors flex-shrink-0"
+              className="px-2 py-1 text-xs text-accent-cyan hover:bg-surface-elevated rounded-md transition-colors"
               aria-label="Add new preset"
+              title="Add custom preset"
             >
-              <i className="fa-solid fa-plus"></i>
+              <i className="fa-solid fa-plus" />
             </button>
-        </div>
+          </div>
 
-        {/* Operating Mode and Actions */}
-        <div className="flex flex-wrap justify-center items-center bg-primary p-1 rounded-lg border border-border-color gap-1">
-          <button onClick={() => onOperatingModeChange('customer')} className={`flex items-center gap-2 px-3 py-1.5 rounded-md text-sm transition-colors ${operatingMode === 'customer' ? 'bg-secondary text-white' : 'text-text-secondary hover:text-text-primary'}`}><i className="fas fa-user w-4 text-center"></i><span className="hidden sm:inline">Customer</span></button>
-          <button onClick={() => onOperatingModeChange('teaching')} className={`flex items-center gap-2 px-3 py-1.5 rounded-md text-sm transition-colors ${operatingMode === 'teaching' ? 'bg-secondary text-white' : 'text-text-secondary hover:text-text-primary'}`}><i className="fas fa-graduation-cap w-4 text-center"></i><span className="hidden sm:inline">Teaching</span></button>
-          <button onClick={() => onOperatingModeChange('intern')} className={`flex items-center gap-2 px-3 py-1.5 rounded-md text-sm transition-colors ${operatingMode === 'intern' ? 'bg-secondary text-white' : 'text-text-secondary hover:text-text-primary'}`}><i className="fas fa-user-tie w-4 text-center"></i><span className="hidden sm:inline">Intern</span></button>
-          <button onClick={() => onOperatingModeChange('ecosystem')} className={`flex items-center gap-2 px-3 py-1.5 rounded-md text-sm transition-colors ${operatingMode === 'ecosystem' ? 'bg-secondary text-white' : 'text-text-secondary hover:text-text-primary'}`}><i className="fas fa-cubes w-4 text-center"></i><span className="hidden sm:inline">Ecosystem</span></button>
-          <div className="w-px h-6 bg-border-color mx-1 hidden sm:block"></div>
-          <button onClick={onSelectApiKey} className="flex items-center gap-2 px-3 py-1.5 rounded-md text-sm text-text-secondary hover:text-text-primary"><i className="fas fa-key w-4 text-center"></i><span className="hidden sm:inline">API Key</span></button>
-          <button onClick={onHelpClick} className="flex items-center gap-2 px-3 py-1.5 rounded-md text-sm text-text-secondary hover:text-text-primary"><i className="fas fa-circle-question w-4 text-center"></i><span className="hidden sm:inline">Help</span></button>
+          {/* Operating Modes */}
+          <div className="flex flex-wrap items-center bg-background/80 p-1 rounded-lg border border-border-color gap-1">
+            <button
+              type="button"
+              onClick={() => onOperatingModeChange('customer')}
+              className={`flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold transition-colors ${
+                operatingMode === 'customer'
+                  ? 'bg-accent-cyan text-[#090D16] font-bold'
+                  : 'text-text-secondary hover:text-text-primary'
+              }`}
+            >
+              <i className="fas fa-user" />
+              <span>Customer</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => onOperatingModeChange('teaching')}
+              className={`flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold transition-colors ${
+                operatingMode === 'teaching'
+                  ? 'bg-accent-cyan text-[#090D16] font-bold'
+                  : 'text-text-secondary hover:text-text-primary'
+              }`}
+            >
+              <i className="fas fa-graduation-cap" />
+              <span>Teaching</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => onOperatingModeChange('intern')}
+              className={`flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold transition-colors ${
+                operatingMode === 'intern'
+                  ? 'bg-accent-cyan text-[#090D16] font-bold'
+                  : 'text-text-secondary hover:text-text-primary'
+              }`}
+            >
+              <i className="fas fa-user-tie" />
+              <span>Intern</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => onOperatingModeChange('ecosystem')}
+              className={`flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold transition-colors ${
+                operatingMode === 'ecosystem'
+                  ? 'bg-accent-cyan text-[#090D16] font-bold'
+                  : 'text-text-secondary hover:text-text-primary'
+              }`}
+            >
+              <i className="fas fa-cubes" />
+              <span>Ecosystem</span>
+            </button>
+          </div>
+
+          <button
+            type="button"
+            onClick={onOpenResearch}
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-surface-elevated border border-border-color text-accent-cyan hover:border-accent-cyan transition-colors"
+          >
+            <i className="fa-solid fa-magnifying-glass-chart" />
+            <span>KPI Drawer</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={onHelpClick}
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-surface-elevated border border-border-color text-text-secondary hover:text-text-primary transition-colors"
+            aria-label="Open help guide"
+          >
+            <i className="fas fa-circle-question" />
+            <span>Guide</span>
+          </button>
         </div>
       </div>
     </header>

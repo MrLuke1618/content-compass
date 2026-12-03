@@ -6,7 +6,7 @@ interface HelpModalProps {
 
 // FIX: Made the `children` prop optional (`children?:`) to satisfy a TypeScript error where JSX children were not being correctly identified.
 const HelpCard = ({ icon, title, children }: { icon: string; title: string; children?: React.ReactNode }) => (
-    <div className="bg-[#0d0c1b] p-4 rounded-lg border border-border-color h-full flex flex-col">
+    <div className="bg-background p-4 rounded-lg border border-border-color h-full flex flex-col">
         <div className="flex items-center gap-3 mb-2">
             <i className={`fas ${icon} text-secondary text-lg`}></i>
             <h4 className="font-bold text-text-primary text-md">{title}</h4>
@@ -109,7 +109,7 @@ const HelpModal: React.FC<HelpModalProps> = ({ onClose }) => {
                     <ul className="list-disc pl-5 mt-2 space-y-1">
                         <li>Click the <i className="fas fa-key text-secondary/80"></i> icon in the header to <strong>select your key</strong> after you've created it.</li>
                     </ul>
-                    <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener noreferrer" className="inline-block mt-3 w-full text-center bg-secondary/20 text-secondary border border-secondary/50 rounded-lg px-3 py-2 text-sm font-semibold hover:bg-secondary hover:text-white transition-colors">
+                    <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener noreferrer" className="inline-block mt-3 w-full text-center bg-secondary/20 text-secondary border border-secondary/50 rounded-lg px-3 py-2 text-sm font-semibold hover:bg-secondary hover:text-[#090D16] transition-colors">
                         Create a Free API Key <i className="fas fa-external-link-alt text-xs ml-1"></i>
                     </a>
                 </HelpCard>
@@ -134,7 +134,7 @@ const HelpModal: React.FC<HelpModalProps> = ({ onClose }) => {
         <div className="mt-8 text-center">
           <button 
             onClick={onClose} 
-            className="bg-secondary text-white font-bold py-2 px-5 rounded-lg hover:bg-opacity-90 transition-colors"
+            className="bg-secondary text-[#090D16] font-bold py-2 px-5 rounded-lg hover:brightness-110 transition-colors"
           >
             Build My Strategy
           </button>

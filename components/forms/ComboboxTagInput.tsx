@@ -66,16 +66,16 @@ const ComboboxTagInput: React.FC<ComboboxTagInputProps> = ({ tags, setTags, disa
   return (
     <div className="relative" ref={wrapperRef}>
       <div 
-        className="flex flex-wrap items-center gap-2 p-2 pr-10 bg-[#0d0c1b] border border-border-color rounded-md min-h-[48px] relative cursor-text"
+        className="flex flex-wrap items-center gap-2 p-2 pr-10 bg-background border border-border-color rounded-md min-h-[48px] relative cursor-text"
         onClick={() => inputRef.current?.focus()}
       >
         {tags.map(tag => (
-          <div key={tag} className="flex items-center gap-2 bg-secondary/50 text-white text-sm px-3 py-1 rounded-full">
+          <div key={tag} className="flex items-center gap-2 bg-secondary/20 border border-secondary/40 text-secondary font-semibold text-sm px-3 py-1 rounded-full">
             <span>{tag}</span>
             <button 
               onClick={(e) => { e.stopPropagation(); removeTag(tag); }} 
               disabled={disabled} 
-              className="text-white/70 hover:text-white disabled:cursor-not-allowed"
+              className="text-secondary/80 hover:text-text-primary disabled:cursor-not-allowed"
               aria-label={`Remove ${tag}`}
             >
               <i className="fa-solid fa-times text-xs"></i>
@@ -104,7 +104,7 @@ const ComboboxTagInput: React.FC<ComboboxTagInputProps> = ({ tags, setTags, disa
         </button>
       </div>
       {isDropdownOpen && filteredSuggestions.length > 0 && (
-        <ul className="absolute z-10 w-full mt-1 bg-[#0d0c1b] border border-border-color rounded-md shadow-lg max-h-60 overflow-auto">
+        <ul className="absolute z-10 w-full mt-1 bg-background border border-border-color rounded-md shadow-lg max-h-60 overflow-auto">
           {filteredSuggestions.map((suggestion) => (
             <li
               key={suggestion}

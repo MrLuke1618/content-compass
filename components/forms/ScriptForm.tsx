@@ -85,7 +85,7 @@ const ScriptForm: React.FC<ScriptFormProps> = ({ value, onChange, disabled, onSc
             value={value.style}
             onChange={(e) => onChange('style', e.target.value)}
             disabled={disabled}
-            className="w-full p-3 bg-[#0d0c1b] border border-border-color rounded-md text-text-primary focus:ring-2 focus:ring-secondary focus:border-transparent transition appearance-none"
+            className="w-full p-3 bg-background border border-border-color rounded-md text-text-primary focus:ring-2 focus:ring-secondary focus:border-transparent transition appearance-none"
             style={{ backgroundImage: `url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3e%3cpath stroke='%23a7a3b3' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5' d='M6 8l4 4 4-4'/%3e%3c/svg%3e")`, backgroundPosition: 'right 0.5rem center', backgroundRepeat: 'no-repeat', backgroundSize: '1.5em 1.5em' }}
           >
             <option value="" disabled>Select a style...</option>
@@ -113,7 +113,7 @@ const ScriptForm: React.FC<ScriptFormProps> = ({ value, onChange, disabled, onSc
               <button 
                 onClick={onApplyScript}
                 disabled={disabled}
-                className="px-4 py-2 bg-secondary/80 text-white rounded-lg text-sm hover:bg-secondary transition-colors disabled:opacity-50"
+                className="px-4 py-2 bg-secondary text-[#090D16] font-bold rounded-lg text-sm hover:brightness-110 transition-colors disabled:opacity-50"
               >
                 <i className="fa-solid fa-wand-magic-sparkles mr-2"></i>
                 Use Script to Inform Brief & Persona

@@ -3,84 +3,121 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Doc QA Assistant</title>
+    <title>Content Compass — Pipeline A Strategy Command</title>
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23090D16'/%3E%3Ccircle cx='32' cy='32' r='20' fill='none' stroke='%2322D3EE' stroke-width='3'/%3E%3Cpolygon points='32,14 38,32 32,50 26,32' fill='%23F59E0B'/%3E%3Ccircle cx='32' cy='32' r='4' fill='%23090D16'/%3E%3C/svg%3E"
+    />
     <script src="https://cdn.tailwindcss.com"></script>
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link
+      rel="stylesheet"
+      href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css"
+    />
     <style>
+      :root {
+        color-scheme: dark;
+        --scrollbar-thumb: #334155;
+        --scrollbar-track: #090D16;
+      }
+
+      html,
       body {
-        background-image: linear-gradient(rgba(200, 200, 255, 0.05) 1px, transparent 1px), linear-gradient(90deg, rgba(200, 200, 255, 0.05) 1px, transparent 1px);
-        background-size: 25px 25px;
+        background-color: #090D16;
+        color: #F8FAFC;
+        overflow-x: hidden;
+        scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+        scrollbar-width: thin;
       }
-      ::-webkit-scrollbar { width: 8px; }
-      ::-webkit-scrollbar-track { background: #1a163a; }
-      ::-webkit-scrollbar-thumb { background: #4f4a7e; border-radius: 4px; }
-      ::-webkit-scrollbar-thumb:hover { background: #6a63a5; }
 
-      /* Hide scrollbar for Chrome, Safari and Opera */
+      body {
+        background-image:
+          radial-gradient(circle at 12% 10%, rgba(245, 158, 11, 0.08), transparent 36%),
+          radial-gradient(circle at 88% 18%, rgba(34, 211, 238, 0.08), transparent 38%),
+          linear-gradient(rgba(38, 50, 72, 0.22) 1px, transparent 1px),
+          linear-gradient(90deg, rgba(38, 50, 72, 0.22) 1px, transparent 1px);
+        background-size: auto, auto, 28px 28px, 28px 28px;
+      }
+
+      * {
+        scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+      }
+
+      @supports not (scrollbar-color: auto) {
+        html,
+        body,
+        * {
+          scrollbar-width: auto;
+        }
+        ::-webkit-scrollbar {
+          width: 8px;
+          height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+          background: var(--scrollbar-track);
+        }
+        ::-webkit-scrollbar-thumb {
+          background: var(--scrollbar-thumb);
+          border-radius: 999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+          background: #475569;
+        }
+      }
+
       .no-scrollbar::-webkit-scrollbar {
-          display: none;
+        display: none;
       }
-      /* Hide scrollbar for IE, Edge and Firefox */
       .no-scrollbar {
-          -ms-overflow-style: none;  /* IE and Edge */
-          scrollbar-width: none;  /* Firefox */
+        -ms-overflow-style: none;
+        scrollbar-width: none;
       }
-      /* New style to prevent background scroll when modal is open */
-      body.modal-open, html.modal-open {
-        overflow: hidden;
-      }
-      /* Animation for status text */
-      @keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
-      .animate-fade-in { animation: fade-in 0.5s ease-out forwards; }
 
-      /* New style for dropdown options */
+      @keyframes fade-in {
+        from { opacity: 0; }
+        to { opacity: 1; }
+      }
+      .animate-fade-in {
+        animation: fade-in 0.35s ease-out forwards;
+      }
+
       select option {
-        background: #0d0c1b;
-        color: #E0E0E0;
+        background: #090D16;
+        color: #F8FAFC;
       }
 
-      /* Animation for modal */
       @keyframes fade-in-modal {
-        from { opacity: 0; transform: scale(0.95); }
+        from { opacity: 0; transform: scale(0.96); }
         to { opacity: 1; transform: scale(1); }
       }
-      .animate-fade-in-modal { animation: fade-in-modal 0.2s ease-out forwards; }
+      .animate-fade-in-modal {
+        animation: fade-in-modal 0.2s ease-out forwards;
+      }
     </style>
     <script>
       tailwind.config = {
         theme: {
           extend: {
             colors: {
-              'background': '#0d0c1b',
-              'primary': '#1e1a3a', // Card background
-              'secondary': '#865DFF', // Accent purple
-              'text-primary': '#E0E0E0',
-              'text-secondary': '#a7a3b3',
-              'border-color': '#3a3561',
+              'background': '#090D16',
+              'primary': '#111827',
+              'surface-elevated': '#1A2333',
+              'secondary': '#F59E0B',
+              'accent-cyan': '#22D3EE',
+              'text-primary': '#F8FAFC',
+              'text-secondary': '#CBD5E1',
+              'border-color': '#263248',
             },
-          }
-        }
-      }
+          },
+        },
+      };
     </script>
-    <!-- Additions for PDF export -->
     <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
-  <script type="importmap">
-{
-  "imports": {
-    "react/": "https://aistudiocdn.com/react@^19.2.0/",
-    "react": "https://aistudiocdn.com/react@^19.2.0",
-    "react-dom/": "https://aistudiocdn.com/react-dom@^19.2.0/",
-    "@google/genai": "https://aistudiocdn.com/@google/genai@^1.27.0",
-    "vite": "https://aistudiocdn.com/vite@^7.1.12",
-    "@vitejs/plugin-react": "https://aistudiocdn.com/@vitejs/plugin-react@^5.1.0"
-  }
-}
-</script>
-</head>
-  <body class="bg-background">
+  </head>
+  <body class="bg-background text-text-primary antialiased">
     <div id="root"></div>
-    <script type="module" src="/index.tsx"></script>
+    <script type="module" src="./index.tsx"></script>
   </body>
 </html>

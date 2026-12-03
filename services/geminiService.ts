@@ -1,6 +1,30 @@
 
 import { GoogleGenAI, Type, GenerateContentResponse } from "@google/genai";
 import { OperatingMode } from "../App";
+import { getStoredGeminiKey } from "../bridge/byok";
+
+export type AiFallbackNoticeListener = (notice: string) => void;
+const fallbackNoticeListeners = new Set<AiFallbackNoticeListener>();
+
+export function subscribeAiFallbackNotice(listener: AiFallbackNoticeListener): () => void {
+  fallbackNoticeListeners.add(listener);
+  return () => {
+    fallbackNoticeListeners.delete(listener);
+  };
+}
+
+function notifyFallback(reason: string): void {
+  fallbackNoticeListeners.forEach((listener) => listener(reason));
+}
+
+export function cleanSpokenDialogue(text: string): string {
+  if (!text) return "";
+  return text
+    .replace(/[—–]/g, ", ")
+    .replace(/-/g, " ")
+    .replace(/\s{2,}/g, " ")
+    .trim();
+}
 
 const SCHEMAS = {
   brief: {
@@ -886,36 +910,447 @@ function enqueueRequest<T>(requestFn: () => Promise<T>): Promise<T> {
 
 // --- END: Rate Limiting Queue Implementation ---
 
-let geminiAI: GoogleGenAI | null = null;
-
-export const initAi = (apiKey: string) => {
-  if (apiKey) {
-    geminiAI = new GoogleGenAI({ apiKey });
-  } else {
-    geminiAI = null;
-  }
+export const initAi = (_apiKey: string) => {
+  // No-op: clients are instantiated lazily per call from bridge/byok.ts
 };
 
-const getAi = () => {
-  if (!geminiAI) {
-    throw new Error("API_KEY_MISSING");
+export const getGenAIClient = (): GoogleGenAI | null => {
+  const apiKey = getStoredGeminiKey();
+  if (!apiKey) {
+    return null;
   }
-  return geminiAI;
+  return new GoogleGenAI({ apiKey });
 };
+
+function sanitizeStoryboardAudio<T>(result: T): T {
+  if (!result || typeof result !== "object") return result;
+  const clone = result as Record<string, any>;
+  if (Array.isArray(clone.storyboard)) {
+    clone.storyboard = clone.storyboard.map((shot: any) => ({
+      ...shot,
+      audio: typeof shot?.audio === "string" ? cleanSpokenDialogue(shot.audio) : shot?.audio,
+      onScreenText:
+        typeof shot?.onScreenText === "string"
+          ? cleanSpokenDialogue(shot.onScreenText)
+          : shot?.onScreenText,
+    }));
+  }
+  return clone as T;
+}
+
+function buildDemoStrategyOutput(
+  mode: Mode,
+  fullFormState: FormState,
+  operatingMode: OperatingMode,
+  activePreset: string
+): any {
+  const brief = fullFormState.brief;
+  const persona = fullFormState.persona;
+  const script = fullFormState.script;
+  const campaign = fullFormState.campaign;
+  const email = fullFormState.email;
+  const brandGuide = fullFormState.brandGuide;
+
+  const brandContext = activePreset || "Shopify Growth";
+  const primaryProduct =
+    persona.product || script.product || email.product || `${brandContext} Storefront Suite`;
+  const primaryAudience =
+    brief.audience || persona.customer || "Growth-focused e-commerce merchants";
+  const primaryGoal =
+    brief.goal || campaign.objective || `Increase qualified conversions for ${primaryProduct}`;
+  const primaryUsp =
+    brief.message ||
+    brandGuide.differentiation ||
+    `Automated performance optimization built specifically for ${brandContext} teams`;
+  const primaryCta = brief.cta || "Start your free 14-day optimization sprint today";
+
+  if (mode === "brief") {
+    const base = {
+      objective: `${primaryGoal} (Target: +22% conversion velocity and 3.4x blended ROAS within 30 days for ${brandContext}).`,
+      customerProfile: {
+        title: `${primaryAudience} Decision Maker`,
+        demographics: `Merchants and marketing leads operating ${brandContext} brands generating $15K to $250K monthly revenue with lean creative teams.`,
+        problem: `Slow page speed, scattered messaging, and low search visibility bleed paid traffic before checkout.`,
+        desire: `Predictable organic growth, rapid creative turnaround, and clear attribution across every campaign dollar.`,
+        triggers: `Rising ad CPAs, seasonal launch deadlines (BFCM), and competitor stores outranking key product collections.`,
+        impact: `Reclaims 8+ hours weekly from manual QA and lifts checkout completion confidence.`,
+      },
+      salesArgument: `${primaryUsp}. When visitors land on a fast, search-verified experience tailored to "${brief.tone.join(", ") || "Confident, Clear"}", hesitation drops and cart velocity rises.`,
+      mandatories:
+        operatingMode === "intern"
+          ? [
+              `Lead the first 3 seconds with the measurable pain point for ${primaryAudience}.`,
+              `Anchor proof around ${primaryUsp}.`,
+              `Close every asset with the exact CTA: "${primaryCta}".`,
+            ]
+          : `Lead every asset with proof of ${primaryUsp}, show real storefront UI within 4 seconds, keep brand tone ${brief.tone.join(" / ") || "Authoritative & Helpful"}, and end with "${primaryCta}".`,
+      successFactor: `Crystal-clear value framing in the opening hook paired with frictionless ${primaryCta} landing alignment.`,
+    };
+
+    if (operatingMode === "teaching") {
+      return {
+        ...base,
+        teardown: {
+          keyConcepts: [
+            {
+              term: "Unique Selling Proposition (USP)",
+              definition:
+                "The sharp differentiator explaining why a buyer picks your solution over any alternative.",
+            },
+            {
+              term: "Blended ROAS",
+              definition:
+                "Total campaign revenue divided by total ad spend, measuring real top-line efficiency.",
+            },
+          ],
+          rationale: `Leading with ${primaryAudience}'s immediate cost of inaction converts cold traffic faster than listing generic features.`,
+        },
+      };
+    }
+
+    if (operatingMode === "intern") {
+      return {
+        ...base,
+        risk: `Generic feature dumping without tying ${primaryUsp} to a specific revenue bottleneck.`,
+        mentorNotes: {
+          objective: "Notice how we translated a broad goal into a time-bound KPI so creative teams can measure success.",
+          customerProfile: "Psychographics (triggers and fears) drive clicks far better than age and location alone.",
+          salesArgument: "Your USP should feel like a logical conclusion, not a marketing slogan.",
+          mandatories: "Guardrails keep video editors and copywriters aligned on the exact conversion goal.",
+          risk: "Always name the biggest failure mode upfront so your team tests against it early.",
+        },
+      };
+    }
+    return base;
+  }
+
+  if (mode === "persona") {
+    const benefits = persona.benefits.length
+      ? persona.benefits
+      : ["Faster storefront load speed", "Higher organic search clicks", "Automated metadata QA"];
+    const pains = persona.painPoints.length
+      ? persona.painPoints
+      : ["Losing ad spend to slow pages", "Manual SEO guesswork", "Low product page trust"];
+
+    const base = {
+      name: "Minh-Anh, The Lean Growth Operator",
+      archetype: "The Pragmatic Builder",
+      psychologicalProfile: [
+        `Values measurable ROI over vanity impressions when evaluating ${primaryProduct}.`,
+        `Internal monologue: "I need tools that ship real revenue gains this week without hiring another agency."`,
+        `Motivated by compounding organic traffic and clean storefront performance scores.`,
+        `Core benefits sought: ${benefits.join(", ")}.`,
+      ],
+      conversionBlockers: [
+        ...pains.map((p) => `Active friction: ${p}`),
+        "Skepticism toward bloated apps that slow down mobile storefront rendering.",
+      ],
+      digitalJourney: `Discovers tutorials on YouTube and Shopify Community, benchmarks reviews for speed impact, runs a 5-minute audit on ${primaryProduct}, and converts once a clear quick-win metric appears.`,
+      marketingAngle: `Position ${primaryProduct} as the zero-bloat growth lever that solves "${pains[0]}" in under 10 minutes while unlocking ${benefits[0]}.`,
+    };
+
+    if (operatingMode === "teaching") {
+      return {
+        ...base,
+        learningCorner: {
+          demographicsVsPsychographics:
+            "Demographics describe who the buyer is on paper; psychographics reveal why they hesitate or click 'Buy' at 11 PM.",
+          whyBlockersMatter:
+            "Naming conversion blockers lets your video hooks and landing copy disarm objections before the buyer bounces.",
+        },
+      };
+    }
+
+    if (operatingMode === "intern") {
+      return {
+        ...base,
+        mentorNotes: {
+          persona: "Giving your persona an archetype makes copywriting decisions instant across your whole team.",
+          psychologicalProfile: "Listen closely to customer reviews to capture exact internal-monologue phrasing.",
+          conversionBlockers: "Every bullet here should become a dedicated FAQ or objection-handling video.",
+          digitalJourney: "Match your video format to where they actually discover solutions.",
+          marketingAngle: "Connect the #1 pain directly to the #1 measurable outcome.",
+        },
+      };
+    }
+    return base;
+  }
+
+  if (mode === "script") {
+    const points =
+      script.points || "One click storefront audit, Instant image compression, Higher Google visibility";
+    const styleLabel = script.style || "Direct Response";
+    const storyboard = [
+      {
+        shot: "Shot 1: The Scroll Stopper",
+        timing: "0 to 3s",
+        visual: `Tight screen capture of a sluggish storefront speed score flipping into a clean 95+ green gauge for ${primaryProduct}.`,
+        audio: cleanSpokenDialogue(
+          `Most Shopify stores lose half their ad clicks before the hero image even finishes loading. Here is the sixty second fix.`
+        ),
+        onScreenText: cleanSpokenDialogue(`Stop losing half your ad clicks`),
+        ...(operatingMode === "intern"
+          ? { mentorNote: "Open with a visual pattern interrupt and a concrete loss statement." }
+          : {}),
+      },
+      {
+        shot: "Shot 2: Problem Agitation",
+        timing: "4 to 10s",
+        visual: `Split view showing bloated unoptimized media vs clean compressed assets inside ${brandContext}.`,
+        audio: cleanSpokenDialogue(
+          `Every extra second of mobile load delay quietly drains checkout trust and pushes your rankings down.`
+        ),
+        onScreenText: cleanSpokenDialogue(`Slow mobile speed drains trust`),
+        ...(operatingMode === "intern"
+          ? { mentorNote: "Agitate the cost of ignoring the problem before pitching the tool." }
+          : {}),
+      },
+      {
+        shot: "Shot 3: Proof & Solution",
+        timing: "11 to 24s",
+        visual: `Live walkthrough of ${primaryProduct} executing ${points} in a ${styleLabel} cadence.`,
+        audio: cleanSpokenDialogue(
+          `Inside ${primaryProduct}, activate ${points} in one pass so search engines and shoppers see instant clarity.`
+        ),
+        onScreenText: cleanSpokenDialogue(`One workflow for speed and clarity`),
+        ...(operatingMode === "intern"
+          ? { mentorNote: "Show the product in action rather than talking over static slides." }
+          : {}),
+      },
+      {
+        shot: "Shot 4: Direct Call to Action",
+        timing: "25 to 32s",
+        visual: `Bold Amber & Cyan end card showing before and after conversion lift plus action prompt.`,
+        audio: cleanSpokenDialogue(
+          `Run your store diagnostic right now and lock in ${primaryCta}.`
+        ),
+        onScreenText: cleanSpokenDialogue(primaryCta),
+        ...(operatingMode === "intern"
+          ? { mentorNote: "Keep the final CTA singular and unmistakable." }
+          : {}),
+      },
+    ];
+
+    const base = {
+      conceptTitle: `${primaryProduct}: The 30-Second ${styleLabel} Conversion Fix`,
+      psychologicalDriver: `Loss aversion paired with immediate visual proof tailored for ${primaryAudience}.`,
+      storyboard,
+    };
+
+    if (operatingMode === "teaching") {
+      return {
+        ...base,
+        deconstruction: {
+          hook: "Shot 1 creates urgency by quantifying silent traffic loss in the first 3 seconds.",
+          problem: "Shot 2 connects technical friction directly to lost checkout revenue.",
+          solution: "Shot 3 demonstrates a fast, repeatable workflow instead of abstract claims.",
+          cta: "Shot 4 closes with one clear next step so viewers convert immediately.",
+        },
+      };
+    }
+
+    if (operatingMode === "intern") {
+      return {
+        ...base,
+        mentorNotes: {
+          psychologicalDriver: "Anchor every short-form script on one core emotional driver.",
+          storyboard: "Pair spoken voiceover with crisp, legible on-screen text for sound-off scrollers.",
+        },
+      };
+    }
+    return base;
+  }
+
+  if (mode === "campaign") {
+    const channels = campaign.channels.length ? campaign.channels : ["YouTube", "TikTok", "Email"];
+    const kpis = campaign.kpis.length
+      ? campaign.kpis
+      : ["Click-Through Rate (CTR)", "Conversion Rate", "Return on Ad Spend (ROAS)"];
+    const duration = campaign.duration || "4 Weeks";
+
+    const base = {
+      campaignName: `${brandContext} Velocity Sprint (${duration})`,
+      northStarMetric: `${kpis[0]} -> Lift qualified pipeline conversions by +25% across ${channels.join(", ")}`,
+      phasedRollout: [
+        {
+          phaseName: "Phase 1: Hook & Audit Discovery",
+          duration: "Week 1",
+          objective: "Validate top 3 pain-point video hooks across organic & retargeting feeds.",
+          tactics: `Ship 3 short-form diagnostic clips on ${channels[0]} and capture baseline ${kpis[0]}.`,
+        },
+        {
+          phaseName: "Phase 2: Proof & Deep Dive",
+          duration: "Weeks 2 to 3",
+          objective: "Scale winning creative angles with merchant case studies and walkthroughs.",
+          tactics: `Publish full tutorial sequence across ${channels.join(" & ")} linked to a dedicated audit checklist.`,
+        },
+        {
+          phaseName: "Phase 3: Conversion Acceleration",
+          duration: "Week 4",
+          objective: "Convert high-intent viewers with urgency offers and objection teardown.",
+          tactics: `Retarget 50%+ video viewers with ${primaryCta} and monitor ${kpis.join(", ")}.`,
+        },
+      ],
+      budgetAllocation: `Budget Tier (${campaign.budget || "Medium"}): 50% top-of-funnel hook testing, 30% mid-funnel tutorial proof, 20% bottom-of-funnel retargeting & email capture.`,
+      performanceDashboard: {
+        topOfFunnel: ["3-Second Thumbstop Rate", "Video Hook Retention", "Organic Impressions"],
+        middleOfFunnel: ["Click-Through Rate (CTR)", "Audit Tool Starts", "Watch Time %"],
+        bottomOfFunnel: kpis,
+      },
+      successFactor: `Rapid weekly iteration: kill underperforming hooks after 72 hours and double down on top CTR winners.`,
+    };
+
+    if (operatingMode === "teaching") {
+      return {
+        ...base,
+        strategySession: {
+          marketingFunnel:
+            "Top-of-funnel hooks earn attention, mid-funnel tutorials build authority, and bottom-of-funnel offers capture revenue.",
+          phasedRolloutPower:
+            "Phased rollouts protect budget by validating messaging in Week 1 before scaling ad spend.",
+        },
+      };
+    }
+
+    if (operatingMode === "intern") {
+      return {
+        ...base,
+        failurePoint: "Scaling ad spend in Phase 2 before Phase 1 proves at least 2% CTR on organic hooks.",
+        mentorNotes: {
+          northStarMetric: "One primary metric keeps every channel owner pulling in the same direction.",
+          phasedRollout: "Sequence creative testing before conversion scaling.",
+          budgetAllocation: "Reserve retargeting budget specifically for engaged video viewers.",
+          performanceDashboard: "Separate leading indicators (CTR) from lagging indicators (ROAS).",
+          failurePoint: "Check leading metrics daily during Week 1 so budget is never wasted.",
+        },
+      };
+    }
+    return base;
+  }
+
+  if (mode === "email") {
+    const offer = email.offer || "Free 14-day Pro audit + instant speed checklist";
+    const toneList = email.tone.length ? email.tone.join(", ") : "Helpful, Direct";
+    const emails = [
+      {
+        purpose: "Email 1: Pattern Interrupt & Quick Win",
+        subject: `The silent speed leak costing ${brandContext} stores sales`,
+        body: cleanSpokenDialogue(
+          `Hi there, most merchants spend hours tweaking ad bids while slow mobile product pages quietly leak conversions. Today we put together a two minute checklist for ${primaryProduct} so you can unlock ${offer}. Run your first check and see your top three quick wins immediately.`
+        ),
+        ...(operatingMode === "intern"
+          ? { mentorNote: "Deliver immediate value in Email 1 before asking for a hard commitment." }
+          : {}),
+      },
+      {
+        purpose: "Email 2: Social Proof & Walkthrough",
+        subject: `How one store lifted organic traffic using ${primaryProduct}`,
+        body: cleanSpokenDialogue(
+          `Yesterday we shared the quick speed checklist. Today look at what happens when ${primaryAudience} combine clean image optimization with structured metadata in a ${toneList} workflow. Watch the three step walkthrough and claim ${offer} whenever you are ready.`
+        ),
+        ...(operatingMode === "intern"
+          ? { mentorNote: "Pair proof with a clear, low-friction next step." }
+          : {}),
+      },
+      {
+        purpose: "Email 3: Direct Conversion & Urgency",
+        subject: `Ready to lock in ${offer}?`,
+        body: cleanSpokenDialogue(
+          `Quick reminder that ${offer} for ${primaryProduct} is open right now. If turning casual visitors into loyal buyers is on your roadmap this month, ${primaryCta} takes under three minutes to launch.`
+        ),
+        ...(operatingMode === "intern"
+          ? { mentorNote: "Keep the closing email short, confident, and focused on one action." }
+          : {}),
+      },
+    ];
+
+    const base = { emails };
+    if (operatingMode === "teaching") {
+      return {
+        ...base,
+        masterclass: {
+          email1Strategy: "Open a curiosity loop around a costly problem and offer an instant quick win.",
+          email2Strategy: "Reinforce credibility with a concrete workflow and merchant proof.",
+          email3Strategy: "Remove hesitation with a clean, single-CTA deadline.",
+        },
+      };
+    }
+    return base;
+  }
+
+  // brandGuide
+  const values = brandGuide.values.length
+    ? brandGuide.values
+    : ["Speed", "Transparency", "Craftsmanship", "Merchant Empathy"];
+  const competitors = brandGuide.competitors.length
+    ? brandGuide.competitors
+    : ["Legacy SEO Suites", "Manual Agencies"];
+
+  const base = {
+    foundation: brandGuide.mission || `Empower ${brandContext} builders to turn technical clarity into compounding organic revenue.`,
+    archetype: "The Sage & The Builder — authoritative engineering rigor delivered in plain, actionable language.",
+    voiceGuidelines: {
+      weAre: ["Direct", "Evidence-led", "Respectful of merchant time", ...values.slice(0, 2)],
+      weAreNot: ["Hype-driven", "Jargon-heavy", "Vague or bloated"],
+    },
+    messagingPillars: [
+      `Zero-bloat speed and technical precision`,
+      `Actionable growth workflows over vanity metrics`,
+      `Built specifically to outperform ${competitors.join(" and ")}`,
+    ],
+    positioningStatement: `For ${primaryAudience} tired of slow, fragmented tools, ${primaryProduct} is the streamlined growth engine that delivers ${primaryUsp}.`,
+    visualKeywords: ["Midnight Obsidian", "Amber Signal", "Telemetry Cyan", "Crisp Grid", "High Contrast"],
+  };
+
+  if (operatingMode === "teaching") {
+    return {
+      ...base,
+      brandBuilding101: {
+        whatIsArchetype:
+          "A Brand Archetype gives writers and video editors an instant personality compass so every channel sounds unified.",
+        whyPillarsMatter:
+          "Messaging Pillars keep campaigns focused on 3 repeatable truths instead of scattering attention.",
+      },
+    };
+  }
+
+  if (operatingMode === "intern") {
+    return {
+      ...base,
+      mentorNotes: {
+        foundation: "Your mission aligns product engineering with customer transformation.",
+        archetype: "Combining two complementary archetypes prevents your brand voice from feeling one-dimensional.",
+        voiceGuidelines: "'We Are Not' rules are just as important as 'We Are' rules when onboarding new creators.",
+        messagingPillars: "Every YouTube video, email, and landing page should map back to one of these pillars.",
+        positioningStatement: "Use this exact sentence as the north star for ad copy reviews.",
+        visualKeywords: "Hand these directly to thumbnail designers and storyboard artists.",
+      },
+    };
+  }
+  return base;
+}
 
 export const generate = async (
-  mode: Mode, 
-  fullFormState: FormState, 
+  mode: Mode,
+  fullFormState: FormState,
   operatingMode: OperatingMode,
   activePreset: string,
   onStatusUpdate: (status: string) => void
 ): Promise<any> => {
-  const ai = getAi();
+  const ai = getGenAIClient();
   const data = fullFormState[mode];
-  
-  onStatusUpdate('Analyzing your inputs...');
-  await new Promise(resolve => setTimeout(resolve, 300));
-  
+
+  onStatusUpdate('Analyzing strategic inputs...');
+  await new Promise((resolve) => setTimeout(resolve, 180));
+
+  if (!ai) {
+    onStatusUpdate('Running Demo Sandbox Strategy Engine...');
+    await new Promise((resolve) => setTimeout(resolve, 260));
+    return sanitizeStoryboardAudio(
+      buildDemoStrategyOutput(mode, fullFormState, operatingMode, activePreset)
+    );
+  }
+
   const getTemplateSet = () => {
     switch (operatingMode) {
       case 'intern':
@@ -930,28 +1365,26 @@ export const generate = async (
 
   const templateSet = getTemplateSet();
   let template = templateSet[mode];
-  
+
   onStatusUpdate('Preparing the creative prompt...');
-  await new Promise(resolve => setTimeout(resolve, 400));
-  
-  // Inject the active preset context into the template
-  const presetContext = `# CONTEXT: The user is working within the '${activePreset}' preset. All strategies, examples, and language must be specifically tailored for this context (e.g., e-commerce for Shopify, lead generation for B2B SaaS, etc.). Do NOT mention the preset name in your response.\n\n`;
+  await new Promise((resolve) => setTimeout(resolve, 180));
+
+  const presetContext = `# CONTEXT: The user is working within the '${activePreset}' preset. All strategies, examples, and language must be specifically tailored for this context. Do NOT mention the preset name in your response. For any spoken audio or voiceover dialogue, never use hyphens, en-dashes, or em-dashes.\n\n`;
   template = presetContext + template;
 
   if (mode === 'brandGuide') {
-    // Special handling for brandGuide to pull from other modes
     const allData = {
-      ...data, // brandGuide's own form data
+      ...data,
       brief: fullFormState.brief,
       persona: fullFormState.persona,
     };
-    Object.keys(allData).forEach(key => {
+    Object.keys(allData).forEach((key) => {
       const sectionData = allData[key as keyof typeof allData];
       if (typeof sectionData === 'string' || Array.isArray(sectionData)) {
         const value = Array.isArray(sectionData) ? sectionData.join(', ') : sectionData;
         template = template.replace(new RegExp(`{${key}}`, 'g'), value || 'Not provided');
       } else if (typeof sectionData === 'object' && sectionData !== null) {
-        Object.keys(sectionData).forEach(subKey => {
+        Object.keys(sectionData).forEach((subKey) => {
           const placeholder = `${key}.${subKey}`;
           const value = (sectionData as any)[subKey];
           const processedValue = Array.isArray(value) ? value.join(', ') : value;
@@ -960,40 +1393,41 @@ export const generate = async (
       }
     });
   } else {
-    Object.keys(data).forEach(key => {
+    Object.keys(data).forEach((key) => {
       const value = Array.isArray((data as any)[key]) ? (data as any)[key].join(', ') : (data as any)[key];
       template = template.replace(new RegExp(`{${key}}`, 'g'), value || 'Not provided');
     });
   }
-  
+
   const personaMap: Record<OperatingMode, string> = {
-    customer: "CMO & Creative Director",
-    teaching: "Marketing Professor",
-    intern: "Senior Strategist & Mentor",
-    ecosystem: "AI"
+    customer: 'CMO & Creative Director',
+    teaching: 'Marketing Professor',
+    intern: 'Senior Strategist & Mentor',
+    ecosystem: 'AI',
   };
-  onStatusUpdate(`Consulting with the AI ${personaMap[operatingMode]}...`);
-  await new Promise(resolve => setTimeout(resolve, 500));
+  onStatusUpdate(`Consulting with Gemini ${personaMap[operatingMode]}...`);
 
   try {
-    const schema = (SCHEMAS as any)[mode][operatingMode];
-    // FIX: Typed the response from ai.models.generateContent to resolve property access errors.
-    const response: GenerateContentResponse = await enqueueRequest(() => ai.models.generateContent({
-      model: 'gemini-2.5-flash',
-      contents: template,
-      config: {
-        responseMimeType: "application/json",
-        responseSchema: schema,
-      },
-    }));
-    
-    onStatusUpdate('Finalizing the output...');
-    await new Promise(resolve => setTimeout(resolve, 200));
+    const schema = (SCHEMAS as any)[mode][operatingMode === 'ecosystem' ? 'customer' : operatingMode];
+    const response: GenerateContentResponse = await enqueueRequest(() =>
+      ai.models.generateContent({
+        model: 'gemini-2.5-flash',
+        contents: template,
+        config: {
+          responseMimeType: 'application/json',
+          responseSchema: schema,
+        },
+      })
+    );
 
-    return JSON.parse(response.text);
+    onStatusUpdate('Finalizing strategy dossier...');
+    return sanitizeStoryboardAudio(JSON.parse(response.text || '{}'));
   } catch (error) {
-    console.error("Error generating content:", error);
-    throw error;
+    console.warn('Gemini BYOK generation failed, falling back to Demo Sandbox:', error);
+    notifyFallback('Gemini BYOK request could not complete (check key or quota). Switched to Demo Sandbox output.');
+    return sanitizeStoryboardAudio(
+      buildDemoStrategyOutput(mode, fullFormState, operatingMode, activePreset)
+    );
   }
 };
 
@@ -1030,7 +1464,79 @@ const FIELD_SUGGESTION_PROMPTS = {
   }
 };
 
-// FIX: Replaced the generic function signature of `generateFieldSuggestion` with a discriminated union for arguments. This resolves a complex TypeScript inference issue in `App.tsx` where the compiler could not unify the different generic calls within a switch statement.
+const DEMO_FIELD_SUGGESTIONS: Record<Mode, Record<string, string>> = {
+  brief: {
+    goal: 'Increase Shopify organic product conversions by 25% over the next 30 days.',
+    audience: 'Growth-minded Shopify DTC founders generating $20K to $200K monthly.',
+    message: 'Automated image compression, JSON-LD schema, and speed fixes in one lightweight app.',
+    cta: 'Run your free storefront SEO audit today',
+  },
+  persona: {
+    product: 'Avada SEO Image Optimizer & AI Growth Suite for Shopify storefronts.',
+    customer: 'Efficiency-driven, ROI-focused DTC brand operator.',
+    benefits: 'Faster mobile load speed, Higher Google rich-snippet clicks, Automated ALT text',
+    painPoints: 'Slow product pages killing ad ROAS, Missing metadata across 500+ SKUs, Confusing SEO audits',
+  },
+  script: {
+    product: 'Avada SEO Speed & Image Suite',
+    points: 'Instant WebP compression, One-click schema markup, 95+ Core Web Vitals score',
+  },
+  campaign: {
+    objective: 'Lift organic search checkout revenue by 30% ahead of peak seasonal traffic.',
+    duration: '4 weeks',
+  },
+  email: {
+    product: 'SEO On: AI Blog & LLMs.txt Growth Suite',
+    offer: '14-day Pro audit + custom keyword cluster pack',
+  },
+  brandGuide: {
+    mission: 'To give independent e-commerce teams enterprise-grade speed and search clarity without agency bloat.',
+    values: 'Speed, Transparency, Measurable ROI, Craftsmanship',
+    competitors: 'Generic SEO Plugins, Manual Freelance Audits',
+    differentiation: 'Unlike bloated multi-app stacks that slow storefronts down, we pair sub-second speed optimization with AI search readiness.',
+  },
+};
+
+const DEMO_AUTO_FORMS: Record<Mode, Partial<FormState[Mode]>> = {
+  brief: {
+    goal: 'Drive 300+ qualified Shopify Plus trial installs during the 30-day Q4 speed sprint.',
+    audience: 'Scaling DTC fashion and home-goods Shopify merchants spending $5K+/mo on Meta & TikTok ads.',
+    message: 'Cut mobile page load time by 42% and capture AI search traffic with automated LLMs.txt & image optimization.',
+    cta: 'Launch your free 5-minute store speed audit now',
+    tone: ['Authoritative', 'Friendly', 'Playful'],
+  },
+  persona: {
+    product: 'Avada SEO Image Optimizer + AI Blog Suite',
+    customer: 'Pragmatic, data-driven DTC e-commerce founder',
+    benefits: ['40% faster mobile LCP', 'Automated bulk ALT text', 'AI search engine citation readiness'],
+    painPoints: ['High ad bounce rates from heavy product photos', 'Zero time to write weekly SEO blogs', 'Dropping organic rankings after theme edits'],
+  },
+  script: {
+    product: 'Avada SEO Image Optimizer',
+    style: 'Direct Response (Problem/Agitate/Solve)',
+    points: 'Instant WebP compression without quality loss, Automated JSON-LD rich snippets, Built-in broken link fixer',
+  },
+  campaign: {
+    objective: 'Increase organic trial-to-paid conversion rate by 22% via educational YouTube & TikTok sprints.',
+    channels: ['YouTube', 'TikTok', 'Email'],
+    duration: '4 weeks',
+    budget: 'Medium',
+    kpis: ['Click-Through Rate (CTR)', 'Conversion Rate', 'Return on Ad Spend (ROAS)', 'Customer Acquisition Cost (CAC)'],
+  },
+  email: {
+    type: 'Welcome Series (for new subscribers)',
+    product: 'SEO On: AI Blog Post Builder',
+    offer: 'Free 10-article SEO cluster blueprint + 14-day Pro trial',
+    tone: ['Helpful', 'Educational', 'Urgent'],
+  },
+  brandGuide: {
+    mission: 'Empower independent Shopify merchants to win organic and AI search without hiring expensive agencies.',
+    values: ['Velocity', 'Clarity', 'Merchant-First Engineering', 'Proof Over Hype'],
+    competitors: ['Manual SEO Agencies', 'Heavy Legacy Storefront Plugins'],
+    differentiation: 'We combine Core Web Vitals performance tuning with next-gen AI search (AEO/LLMs.txt) in one unified workflow.',
+  },
+};
+
 type GenerateFieldSuggestionArgs = {
     [K in Mode]: [mode: K, field: keyof FormState[K], context?: Partial<FormState[K]>]
 }[Mode]
@@ -1038,10 +1544,14 @@ type GenerateFieldSuggestionArgs = {
 export const generateFieldSuggestion = async (
   ...[mode, field, context]: GenerateFieldSuggestionArgs
 ): Promise<string> => {
-  const ai = getAi();
+  const ai = getGenAIClient();
+  if (!ai) {
+    return (DEMO_FIELD_SUGGESTIONS[mode] as any)?.[field as string] || 'Actionable e-commerce growth focus';
+  }
+
   let prompt = (FIELD_SUGGESTION_PROMPTS[mode] as any)?.[field as string];
   if (!prompt) {
-    throw new Error(`No suggestion prompt found for ${mode}.${String(field)}`);
+    return (DEMO_FIELD_SUGGESTIONS[mode] as any)?.[field as string] || 'Actionable e-commerce growth focus';
   }
 
   if (context) {
@@ -1057,10 +1567,11 @@ export const generateFieldSuggestion = async (
       model: 'gemini-2.5-flash',
       contents: prompt,
     }));
-    return response.text.trim().replace(/^"|"$/g, '');
+    return (response.text || '').trim().replace(/^"|"$/g, '');
   } catch (error) {
-    console.error("Error generating field suggestion:", error);
-    throw error;
+    console.warn("Field suggestion BYOK failed, using Demo Sandbox suggestion:", error);
+    notifyFallback('Field suggestion fell back to Demo Sandbox mode.');
+    return (DEMO_FIELD_SUGGESTIONS[mode] as any)?.[field as string] || 'Actionable e-commerce growth focus';
   }
 };
 
@@ -1190,28 +1701,27 @@ const AUTO_GENERATE_SCHEMAS = {
 
 
 export const generateAllSuggestions = async (mode: Mode): Promise<Partial<FormState[Mode]>> => {
-  const ai = getAi();
-  
-  // Step 1: Generate a new, random product idea first.
-  const productIdeaPrompt = `Invent a fictional, trendy, and specific product that could be sold on Shopify. Provide only the product name and a very brief, one-sentence description. For example: 'The Nomad's Brew' - a portable, all-in-one coffee brewing kit for travelers. Another example: 'ChronoCube' - a minimalist desk clock that displays your daily calendar events. Be creative and unique.`;
-  
-  // FIX: Typed the response from ai.models.generateContent to resolve property access errors.
-  const productIdeaResponse: GenerateContentResponse = await enqueueRequest(() => ai.models.generateContent({
-      model: 'gemini-2.5-flash',
-      contents: productIdeaPrompt,
-  }));
-  const newProductIdea = productIdeaResponse.text.trim();
-
-  // Step 2: Use the newly generated product idea to create the main prompt.
-  const prompt = `Generate a complete, filled-out example for a marketing ${mode} for the following fictional, trendy Shopify product: "${newProductIdea}". Provide concise, creative, and compelling content for each field. Ensure the generated content is specific to this product.`;
-
-  const schema = (AUTO_GENERATE_SCHEMAS as any)[mode];
-  if (!schema) {
-    throw new Error(`No schema found for auto-generating ${mode}.`);
+  const ai = getGenAIClient();
+  if (!ai) {
+    return DEMO_AUTO_FORMS[mode];
   }
 
+  const productIdeaPrompt = `Invent a fictional, trendy, and specific product that could be sold on Shopify. Provide only the product name and a very brief, one-sentence description.`;
+
   try {
-    // FIX: Typed the response from ai.models.generateContent to resolve property access errors.
+    const productIdeaResponse: GenerateContentResponse = await enqueueRequest(() => ai.models.generateContent({
+      model: 'gemini-2.5-flash',
+      contents: productIdeaPrompt,
+    }));
+    const newProductIdea = (productIdeaResponse.text || '').trim() || 'PulseFlow Smart Storefront Kit';
+
+    const prompt = `Generate a complete, filled-out example for a marketing ${mode} for the following Shopify product: "${newProductIdea}". Provide concise, creative, and compelling content for each field.`;
+
+    const schema = (AUTO_GENERATE_SCHEMAS as any)[mode];
+    if (!schema) {
+      return DEMO_AUTO_FORMS[mode];
+    }
+
     const response: GenerateContentResponse = await enqueueRequest(() => ai.models.generateContent({
       model: "gemini-2.5-flash",
       contents: prompt,
@@ -1220,15 +1730,36 @@ export const generateAllSuggestions = async (mode: Mode): Promise<Partial<FormSt
         responseSchema: schema,
       },
     }));
-    return JSON.parse(response.text);
+    return JSON.parse(response.text || '{}');
   } catch (error) {
-    console.error("Error auto-generating form content:", error);
-    throw error;
+    console.warn("Auto-generate BYOK failed, using Demo Sandbox draft:", error);
+    notifyFallback('Auto-fill used Demo Sandbox preset after BYOK error.');
+    return DEMO_AUTO_FORMS[mode];
   }
 };
 
+function extractDemoInfoFromScript(scriptContent: string): Record<string, string> {
+  const lines = scriptContent
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter(Boolean);
+  const firstSentence = lines[0] || 'Shopify Growth Product';
+  const snippet = lines.slice(0, 3).join(' ').slice(0, 180);
+  return {
+    product: firstSentence.slice(0, 80),
+    goal: 'Convert high-intent video viewers into storefront trial signups',
+    audience: 'E-commerce merchants and growth marketers seeking faster store ROI',
+    message: snippet || 'Actionable storefront optimization with immediate measurable impact',
+    customer: 'Pragmatic DTC operator looking for fast, proven workflows',
+  };
+}
+
 export const extractInfoFromScript = async (scriptContent: string): Promise<any> => {
-  const ai = getAi();
+  const ai = getGenAIClient();
+  if (!ai) {
+    return extractDemoInfoFromScript(scriptContent);
+  }
+
   const prompt = `
     Analyze the following video script from a marketing perspective. Your goal is to extract information that would be useful for a Shopify merchant.
     
@@ -1240,7 +1771,6 @@ export const extractInfoFromScript = async (scriptContent: string): Promise<any>
     Based on the script, provide your best guess for the following fields. Focus on the commercial aspects. If a field is not clear, leave it blank.
   `;
   try {
-    // FIX: Typed the response from ai.models.generateContent to resolve property access errors.
     const response: GenerateContentResponse = await enqueueRequest(() => ai.models.generateContent({
       model: "gemini-2.5-flash",
       contents: prompt,
@@ -1250,27 +1780,51 @@ export const extractInfoFromScript = async (scriptContent: string): Promise<any>
           type: Type.OBJECT,
           properties: {
             product: { type: Type.STRING, description: 'The specific product being sold in the script.' },
-            goal: { type: Type.STRING, description: 'The primary sales goal of the script (e.g., "Drive traffic to product page", "Promote a limited-time offer").' },
-            audience: { type: Type.STRING, description: 'The target customer for this product (e.g., "New moms", "College students").' },
+            goal: { type: Type.STRING, description: 'The primary sales goal of the script.' },
+            audience: { type: Type.STRING, description: 'The target customer for this product.' },
             message: { type: Type.STRING, description: 'The core value proposition or unique selling point mentioned.' },
-            customer: { type: Type.STRING, description: 'A brief description of the ideal customer based on the script\'s tone and content.' },
+            customer: { type: Type.STRING, description: 'A brief description of the ideal customer based on the script.' },
           }
         },
       },
     }));
-    return JSON.parse(response.text);
+    return JSON.parse(response.text || '{}');
   } catch (error) {
-    console.error("Error extracting info from script:", error);
-    throw error;
+    console.warn("Script extraction BYOK failed, using Demo Sandbox parser:", error);
+    notifyFallback('Script extraction used Demo Sandbox parser after BYOK error.');
+    return extractDemoInfoFromScript(scriptContent);
   }
 };
 
+function buildDemoExplainResult(query: string): { text: string; sources: any[] } {
+  const normalized = query.trim().toLowerCase();
+  const matchedEntry = Object.entries(glossary).find(([term]) =>
+    normalized.includes(term.toLowerCase()) || term.toLowerCase().includes(normalized)
+  );
+
+  if (matchedEntry) {
+    const [term, details] = matchedEntry;
+    return {
+      text: `${term}: ${details.definition}\n\nPractical Application: Pair ${term} with a clear weekly baseline inside Content Compass before sending your brief downstream to Video Ideation.`,
+      sources: [],
+    };
+  }
+
+  return {
+    text: `Strategic Briefing on "${query.trim()}":\n\nIn performance e-commerce, "${query.trim()}" directly influences how effectively cold traffic converts into measurable revenue. Define a single baseline metric, test two contrasting hooks in Week 1, and align your CTA with the buyer's immediate pain point.`,
+    sources: [],
+  };
+}
+
 export const explainText = async (query: string): Promise<{ text: string; sources: any[] }> => {
-  const ai = getAi();
-  const prompt = `As a world-class expert researcher, provide a clear and concise explanation for the following query, tailored for a marketing professional. Define key terms, provide context, and use examples where helpful. If the query is just a term, define it. If it's a question, answer it comprehensively.\n\nQUERY:\n"${query}"`;
-  
+  const ai = getGenAIClient();
+  if (!ai) {
+    return buildDemoExplainResult(query);
+  }
+
+  const prompt = `As a world-class expert researcher, provide a clear and concise explanation for the following query, tailored for a marketing professional. Define key terms, provide context, and use examples where helpful.\n\nQUERY:\n"${query}"`;
+
   try {
-    // FIX: Typed the response from ai.models.generateContent to resolve property access errors.
     const response: GenerateContentResponse = await enqueueRequest(() => ai.models.generateContent({
        model: "gemini-2.5-flash",
        contents: prompt,
@@ -1280,32 +1834,64 @@ export const explainText = async (query: string): Promise<{ text: string; source
     }));
 
     const groundingChunks = response.candidates?.[0]?.groundingMetadata?.groundingChunks || [];
-    const sources = groundingChunks.filter(chunk => 
+    const sources = groundingChunks.filter(chunk =>
       chunk.web && chunk.web.uri && chunk.web.title
     );
 
-    return { text: response.text, sources };
+    return { text: response.text || '', sources };
   } catch (error) {
-    console.error("Error explaining text:", error);
-    throw error;
+    console.warn("Explain text BYOK failed, using Demo Sandbox glossary:", error);
+    notifyFallback('Quick Research used Demo Sandbox glossary after BYOK error.');
+    return buildDemoExplainResult(query);
   }
 };
 
+const DEMO_KPI_DICTIONARY: Record<string, string> = {
+  roas: 'Return on Ad Spend (ROAS) measures gross revenue generated per dollar spent on paid advertising.',
+  ctr: 'Click-Through Rate (CTR) tracks the percentage of viewers who click your link or thumbnail after seeing an impression.',
+  aov: 'Average Order Value (AOV) measures the average total dollar value of each completed checkout order.',
+  cac: 'Customer Acquisition Cost (CAC) calculates total sales and marketing spend required to acquire one new paying customer.',
+  ltv: 'Customer Lifetime Value (LTV) estimates the total net revenue a single customer generates over their entire relationship with your brand.',
+  cvr: 'Conversion Rate (CVR) measures the percentage of store visitors who complete a target purchase or signup action.',
+};
+
+function buildDemoKpiDefinition(kpiName: string): { definition: string; isMarketingKpi: boolean } {
+  const clean = kpiName.trim();
+  const lower = clean.toLowerCase();
+  for (const [key, def] of Object.entries(DEMO_KPI_DICTIONARY)) {
+    if (lower.includes(key)) {
+      return { definition: def, isMarketingKpi: true };
+    }
+  }
+  const glossaryHit = Object.entries(glossary).find(([term]) =>
+    lower.includes(term.toLowerCase())
+  );
+  if (glossaryHit) {
+    return { definition: glossaryHit[1].definition, isMarketingKpi: true };
+  }
+  return {
+    definition: `${clean} can be tracked as a custom campaign performance indicator measuring funnel efficiency and conversion momentum.`,
+    isMarketingKpi: true,
+  };
+}
+
 export const getKpiDefinition = async (kpiName: string): Promise<{ definition: string; isMarketingKpi: boolean; }> => {
-  const ai = getAi();
+  const ai = getGenAIClient();
+  if (!ai) {
+    return buildDemoKpiDefinition(kpiName);
+  }
+
   const prompt = `
 # ROLE: Senior Marketing Analyst & Dictionary Editor
 # TASK:
 Analyze the provided term.
-1.  Determine if it is a recognized and relevant Key Performance Indicator (KPI) in the context of digital marketing, e-commerce, or business growth.
-2.  If it is a relevant KPI, provide a concise, clear definition suitable for a marketing professional.
-3.  If it is NOT a relevant KPI, state that it's not a standard marketing term and briefly explain what it might refer to if possible.
-Generate a JSON object that strictly adheres to the provided schema. Do not add any text before or after the JSON object.
+1. Determine if it is a recognized and relevant Key Performance Indicator (KPI) in digital marketing, e-commerce, or business growth.
+2. Provide a concise, clear definition suitable for a marketing professional.
+Generate a JSON object that strictly adheres to the provided schema.
 
 # TERM: "${kpiName}"
   `;
   try {
-    // FIX: Typed the response from ai.models.generateContent to resolve property access errors.
     const response: GenerateContentResponse = await enqueueRequest(() => ai.models.generateContent({
       model: "gemini-2.5-flash",
       contents: prompt,
@@ -1314,21 +1900,50 @@ Generate a JSON object that strictly adheres to the provided schema. Do not add 
         responseSchema: {
           type: Type.OBJECT,
           properties: {
-            definition: { 
-              type: Type.STRING, 
-              description: "The definition of the term, or a statement that it is not a recognized marketing KPI." 
-            },
-            isMarketingKpi: { 
-              type: Type.BOOLEAN, 
-              description: "True if the term is a relevant marketing/e-commerce KPI, false otherwise." 
-            }
+            definition: { type: Type.STRING },
+            isMarketingKpi: { type: Type.BOOLEAN }
           }
         },
       },
     }));
-    return JSON.parse(response.text);
+    return JSON.parse(response.text || '{}');
   } catch (error) {
-    console.error("Error getting KPI definition:", error);
-    throw error;
+    console.warn("KPI definition BYOK failed, using Demo Sandbox dictionary:", error);
+    return buildDemoKpiDefinition(kpiName);
+  }
+};
+
+export const generateAssistantReply = async (
+  userMessage: string,
+  systemInstruction: string
+): Promise<string> => {
+  const ai = getGenAIClient();
+  if (!ai) {
+    const q = userMessage.toLowerCase();
+    if (q.includes('workflow') || q.includes('order')) {
+      return `**Recommended Pipeline A Flow:**\n1. Start in **1. Sales Brief** to lock your goal, audience, USP, and CTA.\n2. Refine **2. Buyer Persona** and **3. Growth Campaign**.\n3. Click **Send to Shopify Growth Video Idea Gen** in the top Ecosystem Bar to carry your strategy brief directly into Step 2.`;
+    }
+    if (q.includes('mode')) {
+      return `**Operating Modes:**\n- **Customer:** Clean executive deliverables ready for stakeholders.\n- **Teaching:** Highlights marketing terms with interactive definitions.\n- **Intern:** Adds senior strategist Mentor Notes explaining the why behind every block.`;
+    }
+    if (q.includes('export') || q.includes('pdf') || q.includes('markdown')) {
+      return `Once you generate any section, use the **Markdown** or **PDF** buttons at the top of the Intelligence Dossier—or click **Export .mission.json** in the Ecosystem Bar to move your full cartridge to Step 2.`;
+    }
+    return `**Content Compass Assistant (Demo Mode):**\n- Fill the primary field in any tab or click **Auto Fill** to populate a complete draft.\n- Open **[P] Sandbox** anytime to load sample missions or verify handoff payloads.\n- Connect your own Gemini key in **Demo Sandbox / BYOK** whenever you want live AI generation.`;
+  }
+
+  try {
+    const response: GenerateContentResponse = await enqueueRequest(() =>
+      ai.models.generateContent({
+        model: 'gemini-2.5-flash',
+        contents: userMessage,
+        config: { systemInstruction },
+      })
+    );
+    return response.text || 'I generated an empty response. Please try asking in another way.';
+  } catch (error) {
+    console.warn("Assistant BYOK failed, falling back to Demo reply:", error);
+    notifyFallback('App Assistant switched to Demo Sandbox reply after BYOK error.');
+    return `**Content Compass Assistant (Demo Fallback):**\nYour live Gemini request hit an error or quota limit. You can keep building your Brief, Persona, Campaign, Script, Email Sequence, or Brand Guide in Demo Sandbox mode and export directly to Step 2.`;
   }
 };

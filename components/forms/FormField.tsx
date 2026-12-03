@@ -24,7 +24,7 @@ const FormField: React.FC<FormFieldProps> = ({ id, label, placeholder, value, on
     setIsSuggesting(false);
   };
 
-  const commonClasses = "w-full p-3 pr-10 bg-[#0d0c1b] border border-border-color rounded-md text-text-primary focus:ring-2 focus:ring-secondary focus:border-transparent transition";
+  const commonClasses = "w-full p-3 pr-10 bg-background border border-border-color rounded-md text-text-primary focus:ring-2 focus:ring-secondary focus:border-transparent transition";
 
   return (
     <div>

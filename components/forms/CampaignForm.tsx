@@ -71,7 +71,7 @@ const KpiCheckbox: React.FC<{
   
   return (
     <div className="relative group" ref={wrapperRef}>
-      <label className={`flex items-center gap-2 p-3 rounded-md border transition-colors cursor-pointer h-full ${isChecked ? 'bg-secondary/30 border-secondary' : 'bg-[#0d0c1b] border-border-color'}`}>
+      <label className={`flex items-center gap-2 p-3 rounded-md border transition-colors cursor-pointer h-full ${isChecked ? 'bg-secondary/20 border-secondary' : 'bg-background border-border-color'}`}>
         <input
           type="checkbox"
           checked={isChecked}
@@ -290,13 +290,13 @@ const CampaignForm: React.FC<CampaignFormProps> = ({ value, onChange, disabled, 
             onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); handleAddKpi(); } }}
             placeholder="Add a new KPI..."
             disabled={disabled}
-            className="flex-grow bg-[#0d0c1b] border border-border-color rounded-md text-text-primary p-2 text-sm focus:ring-1 focus:ring-secondary focus:border-transparent transition"
+            className="flex-grow bg-background border border-border-color rounded-md text-text-primary p-2 text-sm focus:ring-1 focus:ring-secondary focus:border-transparent transition"
           />
           <button
             type="button"
             onClick={handleAddKpi}
             disabled={disabled || !newKpi.trim()}
-            className="px-4 py-1 bg-secondary/20 text-secondary border border-secondary/50 rounded-lg text-sm hover:bg-secondary hover:text-white transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+            className="px-4 py-1 bg-secondary/20 text-secondary border border-secondary/50 rounded-lg text-sm font-semibold hover:bg-secondary hover:text-[#090D16] transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
           >
             Add
           </button>
@@ -306,7 +306,7 @@ const CampaignForm: React.FC<CampaignFormProps> = ({ value, onChange, disabled, 
         <EnrichedLabel htmlFor="" text="TARGET MARKETING CHANNELS" operatingMode={operatingMode} />
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
           {channelOptions.map(channel => (
-            <label key={channel} className={`flex items-center gap-2 p-3 rounded-md border transition-colors cursor-pointer ${value.channels.includes(channel) ? 'bg-secondary/30 border-secondary' : 'bg-[#0d0c1b] border-border-color'}`}>
+            <label key={channel} className={`flex items-center gap-2 p-3 rounded-md border transition-colors cursor-pointer ${value.channels.includes(channel) ? 'bg-secondary/20 border-secondary' : 'bg-background border-border-color'}`}>
               <input
                 type="checkbox"
                 checked={value.channels.includes(channel)}
@@ -326,13 +326,13 @@ const CampaignForm: React.FC<CampaignFormProps> = ({ value, onChange, disabled, 
             onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); handleAddChannel(); } }}
             placeholder="Add a new channel..."
             disabled={disabled}
-            className="flex-grow bg-[#0d0c1b] border border-border-color rounded-md text-text-primary p-2 text-sm focus:ring-1 focus:ring-secondary focus:border-transparent transition"
+            className="flex-grow bg-background border border-border-color rounded-md text-text-primary p-2 text-sm focus:ring-1 focus:ring-secondary focus:border-transparent transition"
           />
           <button
             type="button"
             onClick={handleAddChannel}
             disabled={disabled || !newChannel.trim()}
-            className="px-4 py-1 bg-secondary/20 text-secondary border border-secondary/50 rounded-lg text-sm hover:bg-secondary hover:text-white transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+            className="px-4 py-1 bg-secondary/20 text-secondary border border-secondary/50 rounded-lg text-sm font-semibold hover:bg-secondary hover:text-[#090D16] transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
           >
             Add
           </button>
@@ -356,7 +356,7 @@ const CampaignForm: React.FC<CampaignFormProps> = ({ value, onChange, disabled, 
           <div className="flex gap-2">
             {(["Low", "Medium", "High"] as const).map(level => (
               <div key={level} className="relative group flex-1">
-                <label className={`w-full block text-center p-3 rounded-md border transition-colors cursor-pointer ${value.budget === level ? 'bg-secondary/30 border-secondary' : 'bg-[#0d0c1b] border-border-color'}`}>
+                <label className={`w-full block text-center p-3 rounded-md border transition-colors cursor-pointer ${value.budget === level ? 'bg-secondary/20 border-secondary' : 'bg-background border-border-color'}`}>
                   <input
                     type="radio"
                     name="budget"

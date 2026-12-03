@@ -3,7 +3,7 @@ import React, { useState } from 'react';
 // A reusable card component for displaying app information
 const AppCard = ({ title, children }: { title: string, children?: React.ReactNode }) => (
   <div className="bg-primary p-6 rounded-lg border border-border-color shadow-lg h-full">
-    <h3 className="text-2xl font-bold bg-gradient-to-r from-[#BD8AFF] to-[#7A55E8] text-transparent bg-clip-text mb-4 flex items-center gap-3">
+    <h3 className="text-2xl font-bold bg-gradient-to-r from-[#F59E0B] to-[#22D3EE] text-transparent bg-clip-text mb-4 flex items-center gap-3">
       {title} <i className="fas fa-external-link-alt text-secondary text-base"></i>
     </h3>
     <div className="prose prose-invert max-w-none text-text-secondary space-y-4">

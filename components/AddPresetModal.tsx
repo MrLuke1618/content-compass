@@ -59,7 +59,7 @@ const AddPresetModal: React.FC<AddPresetModalProps> = ({ onClose, onSave, existi
             onKeyDown={(e) => { if (e.key === 'Enter') handleSave(); }}
             placeholder="e.g., B2B SaaS"
             autoFocus
-            className="w-full p-3 bg-[#0d0c1b] border border-border-color rounded-md text-text-primary focus:ring-2 focus:ring-secondary focus:border-transparent transition"
+            className="w-full p-3 bg-background border border-border-color rounded-md text-text-primary focus:ring-2 focus:ring-secondary focus:border-transparent transition"
           />
           {error && <p className="text-red-400 text-xs mt-2">{error}</p>}
         </div>
@@ -73,7 +73,7 @@ const AddPresetModal: React.FC<AddPresetModalProps> = ({ onClose, onSave, existi
           </button>
           <button 
             onClick={handleSave} 
-            className="bg-secondary text-white font-bold py-2 px-5 rounded-lg hover:bg-opacity-90 transition-colors"
+            className="bg-secondary text-[#090D16] font-bold py-2 px-5 rounded-lg hover:brightness-110 transition-colors"
           >
             Save Preset
           </button>

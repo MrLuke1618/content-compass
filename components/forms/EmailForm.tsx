@@ -168,7 +168,7 @@ const EmailForm: React.FC<EmailFormProps> = ({ value, onChange, disabled, operat
           value={value.type}
           onChange={(e) => onChange('type', e.target.value)}
           disabled={disabled}
-          className="w-full p-3 bg-[#0d0c1b] border border-border-color rounded-md text-text-primary focus:ring-2 focus:ring-secondary focus:border-transparent transition appearance-none"
+          className="w-full p-3 bg-background border border-border-color rounded-md text-text-primary focus:ring-2 focus:ring-secondary focus:border-transparent transition appearance-none"
           style={{ backgroundImage: `url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3e%3cpath stroke='%23a7a3b3' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5' d='M6 8l4 4 4-4'/%3e%3c/svg%3e")`, backgroundPosition: 'right 0.5rem center', backgroundRepeat: 'no-repeat', backgroundSize: '1.5em 1.5em' }}
         >
           {sequenceTypes.map(s => <option key={s} value={s}>{s}</option>)}
