@@ -1,9 +1,9 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import ReactDOM from 'react-dom/client';
-import Header from './components/Header';
 import InputSection from './components/InputSection';
 import ResultsDisplay from './components/ResultsDisplay';
 import StrategicRadarCard from './components/StrategicRadarCard';
+import { EcosystemHudShell } from './components/hud/EcosystemHudShell';
 import {
   generate,
   generateAllSuggestions,
@@ -22,7 +22,6 @@ import AddPresetModal from './components/AddPresetModal';
 import {
   EcosystemBar,
   DevSandboxModal,
-  FooterWatermark,
   useDevSandboxHotkey,
   emitEcosystemXp,
   getEcosystemApp,
@@ -1125,42 +1124,134 @@ const App: React.FC = () => {
   ];
 
   const hasResultForMode = !!results[activeMode] && !isLoading;
+  const [leftTab, setLeftTab] = useState<'inputs' | 'radar'>('inputs');
+
+  const opModes: { id: OperatingMode; label: string; guide: string }[] = [
+    {
+      id: 'customer',
+      label: 'Customer',
+      guide: 'Switch to Customer mode for concise, ready-to-use marketing briefs, scripts, and emails.',
+    },
+    {
+      id: 'teaching',
+      label: 'Teaching',
+      guide: 'Switch to Teaching mode to see strategic explanations and copywriting breakdowns alongside outputs.',
+    },
+    {
+      id: 'intern',
+      label: 'Intern',
+      guide: 'Switch to Intern mode for guided step-by-step templates and checklists.',
+    },
+    {
+      id: 'ecosystem',
+      label: 'Ecosystem',
+      guide: 'Inspect how Content Compass connects across Pipeline A from Strategy to Launch.',
+    },
+  ];
+
+  const headerCenter = (
+    <div className="flex items-center gap-1 rounded-xl border border-[#1E293B] bg-[#05070B] p-1">
+      {opModes.map((m) => {
+        const active = operatingMode === m.id;
+        return (
+          <button
+            key={m.id}
+            type="button"
+            onClick={() => setOperatingMode(m.id)}
+            data-guide={m.guide}
+            className={`px-2.5 py-1.5 rounded-lg text-xs font-bold transition ${
+              active
+                ? 'bg-[#34D399]/20 text-[#34D399] border border-[#34D399]/50'
+                : 'text-[#CBD5E1] hover:text-white border border-transparent'
+            }`}
+          >
+            {m.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+
+  const headerRight = (
+    <div className="flex items-center gap-1.5">
+      <div className="hidden md:flex items-center gap-1 rounded-lg border border-[#1E293B] bg-[#05070B] p-0.5">
+        {presets.slice(0, 3).map((preset) => (
+          <button
+            key={preset}
+            type="button"
+            onClick={() => setActivePreset(preset)}
+            data-guide={`Load the "${preset}" brand context and tone presets for generation.`}
+            className={`px-2 py-1 rounded-md text-[11px] font-bold transition ${
+              activePreset === preset
+                ? 'bg-[#34D399] text-[#05070B]'
+                : 'text-[#CBD5E1] hover:text-white'
+            }`}
+          >
+            {preset}
+          </button>
+        ))}
+        <button
+          type="button"
+          onClick={() => setIsAddPresetModalOpen(true)}
+          data-guide="Create and save a custom brand preset for future strategy sessions."
+          className="px-2 py-1 rounded-md text-xs font-bold text-[#34D399] hover:bg-[#131B2E]"
+          aria-label="Add custom preset"
+        >
+          +
+        </button>
+      </div>
+      <button
+        type="button"
+        onClick={() => setIsResearchPanelOpen(true)}
+        data-guide="Open the Quick Research Drawer to jot down market notes and competitor links."
+        className="min-h-[34px] px-2.5 rounded-lg border border-[#1E293B] bg-[#05070B] hover:border-[#34D399]/60 text-xs font-semibold text-[#CBD5E1] hover:text-white transition"
+      >
+        Research
+      </button>
+      <button
+        type="button"
+        onClick={() => setIsHelpModalOpen(true)}
+        data-guide="Open the Content Compass Field Guide to learn how Pipeline A Step 1 works."
+        className="min-h-[34px] px-2.5 rounded-lg border border-[#1E293B] bg-[#05070B] hover:border-[#334155] text-xs font-semibold text-[#CBD5E1] hover:text-white transition"
+      >
+        Guide
+      </button>
+    </div>
+  );
 
   return (
-    <div className="min-h-screen bg-background text-text-primary font-sans flex flex-col overflow-x-hidden">
-      <EcosystemBar
-        appId="content-compass"
-        pipeline="A"
-        onBuildHandoff={buildHandoffPayload}
-        onApplyHandoff={handleApplyInboundHandoff}
-        onOpenSandbox={openSandbox}
-      />
-
-      <Header
-        onHelpClick={() => setIsHelpModalOpen(true)}
-        operatingMode={operatingMode}
-        onOperatingModeChange={setOperatingMode}
-        onOpenResearch={() => setIsResearchPanelOpen(true)}
-        presets={presets}
-        activePreset={activePreset}
-        onPresetChange={setActivePreset}
-        onAddPreset={() => setIsAddPresetModalOpen(true)}
-      />
-
-      <main className="w-full max-w-[1440px] mx-auto px-4 py-5 flex-grow">
+    <>
+      <EcosystemHudShell
+        title="Content Compass"
+        wing="growth-ops"
+        badgeIcon={<i className="fa-solid fa-compass text-xs" />}
+        topStrip={
+          <EcosystemBar
+            appId="content-compass"
+            pipeline="A"
+            onBuildHandoff={buildHandoffPayload}
+            onApplyHandoff={handleApplyInboundHandoff}
+            onOpenSandbox={openSandbox}
+          />
+        }
+        headerCenter={headerCenter}
+        headerRight={headerRight}
+        defaultGuide="Pipeline A Step 1 of 5: Choose a strategy module, fill or Auto Fill your brief, and send it to Step 2. Press [P] for Dev Sandbox."
+      >
         {aiNotice && (
           <div
             role="status"
-            className="mb-4 px-4 py-2.5 rounded-xl bg-accent-cyan/10 border border-accent-cyan/40 text-accent-cyan text-xs sm:text-sm flex items-center justify-between gap-3"
+            className="shrink-0 px-3.5 py-2 rounded-xl bg-[#34D399]/10 border border-[#34D399]/40 text-[#34D399] text-xs flex items-center justify-between gap-3"
           >
-            <span className="flex items-center gap-2">
+            <span className="flex items-center gap-2 truncate">
               <i className="fa-solid fa-circle-info" />
-              <span>{aiNotice}</span>
+              <span className="truncate">{aiNotice}</span>
             </span>
             <button
               type="button"
               onClick={() => setAiNotice(null)}
-              className="text-text-secondary hover:text-text-primary px-2"
+              data-guide="Dismiss this status notification."
+              className="text-[#CBD5E1] hover:text-white px-2"
               aria-label="Dismiss notice"
             >
               <i className="fa-solid fa-times" />
@@ -1169,53 +1260,92 @@ const App: React.FC = () => {
         )}
 
         {operatingMode === 'ecosystem' ? (
-          <EcosystemDisplay />
+          <div className="flex-1 min-h-0 overflow-hidden">
+            <EcosystemDisplay />
+          </div>
         ) : (
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-            {/* Left Tactical Column: Brief Controls + Strategic Radar */}
-            <div className="lg:col-span-5 min-w-0 space-y-4">
-              <InputSection
-                activeMode={activeMode}
-                onModeChange={(mode) => {
-                  setActiveMode(mode);
-                  setError(null);
-                }}
-                formState={formState}
-                onFormChange={handleFormChange}
-                onGenerate={handleGenerate}
-                isLoading={isLoading}
-                loadingStatus={loadingStatus}
-                onAutoGenerate={handleAutoGenerate}
-                isAutoGenerating={isAutoGenerating}
-                onGenerateFieldSuggestion={handleGenerateFieldSuggestion}
-                onScriptUpload={setUploadedScriptContent}
-                onApplyScript={handleApplyScript}
-                uploadedScriptContent={uploadedScriptContent}
-                operatingMode={operatingMode}
-                onReset={handleResetForm}
-                hasResultForMode={hasResultForMode}
-                activePreset={activePreset}
-              />
+          <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-3 overflow-hidden">
+            {/* Left Tactical Column: Switchable Inputs / Strategic Radar */}
+            <div className="lg:col-span-5 h-full min-h-0 flex flex-col gap-2 overflow-hidden">
+              <div className="shrink-0 flex items-center justify-between gap-2 bg-[#090D16] border border-[#1E293B] rounded-xl px-3 py-2">
+                <span className="font-mono text-[11px] font-bold uppercase tracking-wider text-[#34D399]">
+                  Pipeline A · Step 1 / 5
+                </span>
+                <div className="flex items-center gap-1 bg-[#05070B] p-0.5 rounded-lg border border-[#1E293B]">
+                  <button
+                    type="button"
+                    onClick={() => setLeftTab('inputs')}
+                    data-guide="Show the 6-module strategy input deck to configure and generate dossiers."
+                    className={`px-2.5 py-1 rounded-md text-xs font-bold transition ${
+                      leftTab === 'inputs'
+                        ? 'bg-[#34D399]/20 text-[#34D399] border border-[#34D399]/40'
+                        : 'text-[#CBD5E1] hover:text-white border border-transparent'
+                    }`}
+                  >
+                    Inputs
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setLeftTab('radar')}
+                    data-guide="Inspect the 6-axis Strategic Readiness Radar to see which modules are complete."
+                    className={`px-2.5 py-1 rounded-md text-xs font-bold transition ${
+                      leftTab === 'radar'
+                        ? 'bg-[#34D399]/20 text-[#34D399] border border-[#34D399]/40'
+                        : 'text-[#CBD5E1] hover:text-white border border-transparent'
+                    }`}
+                  >
+                    Radar
+                  </button>
+                </div>
+              </div>
 
-              <StrategicRadarCard
-                formState={formState}
-                results={results}
-                activeMode={activeMode}
-                onSelectMode={(mode) => {
-                  setActiveMode(mode);
-                  setError(null);
-                }}
-                activePreset={activePreset}
-              />
+              <div className="flex-1 min-h-0 overflow-hidden">
+                {leftTab === 'inputs' ? (
+                  <InputSection
+                    activeMode={activeMode}
+                    onModeChange={(mode) => {
+                      setActiveMode(mode);
+                      setError(null);
+                    }}
+                    formState={formState}
+                    onFormChange={handleFormChange}
+                    onGenerate={handleGenerate}
+                    isLoading={isLoading}
+                    loadingStatus={loadingStatus}
+                    onAutoGenerate={handleAutoGenerate}
+                    isAutoGenerating={isAutoGenerating}
+                    onGenerateFieldSuggestion={handleGenerateFieldSuggestion}
+                    onScriptUpload={setUploadedScriptContent}
+                    onApplyScript={handleApplyScript}
+                    uploadedScriptContent={uploadedScriptContent}
+                    operatingMode={operatingMode}
+                    onReset={handleResetForm}
+                    hasResultForMode={hasResultForMode}
+                    activePreset={activePreset}
+                  />
+                ) : (
+                  <StrategicRadarCard
+                    formState={formState}
+                    results={results}
+                    activeMode={activeMode}
+                    onSelectMode={(mode) => {
+                      setActiveMode(mode);
+                      setLeftTab('inputs');
+                      setError(null);
+                    }}
+                    activePreset={activePreset}
+                  />
+                )}
+              </div>
             </div>
 
             {/* Right Intelligence Dossier Column */}
-            <div className="lg:col-span-7 min-w-0 space-y-4">
+            <div className="lg:col-span-7 h-full min-h-0 flex flex-col gap-3 overflow-hidden">
               {/* Action & Export Ribbon */}
-              <div className="bg-primary border border-border-color rounded-xl p-3.5 flex flex-wrap items-center justify-between gap-2.5">
+              <div className="shrink-0 bg-[#090D16] border border-[#1E293B] rounded-xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2 min-w-0">
-                  <span className="w-2.5 h-2.5 rounded-full bg-secondary flex-shrink-0" />
-                  <span className="text-xs sm:text-sm font-bold text-text-primary truncate">
+                  <span className="w-2 h-2 rounded-full bg-[#34D399] animate-pulse flex-shrink-0" />
+                  <span className="text-xs sm:text-sm font-bold text-white truncate">
                     Intelligence Dossier · {activePreset}
                   </span>
                 </div>
@@ -1227,7 +1357,8 @@ const App: React.FC = () => {
                         type="button"
                         onClick={handleExportMarkdown}
                         disabled={isExportingPdf}
-                        className="flex items-center gap-1.5 px-3 py-1.5 bg-background border border-border-color rounded-lg text-xs font-semibold text-text-secondary hover:text-text-primary hover:border-accent-cyan transition-colors disabled:opacity-50"
+                        data-guide="Download your generated strategy dossier as a clean Markdown document."
+                        className="flex items-center gap-1.5 px-3 py-1.5 bg-[#05070B] border border-[#1E293B] rounded-lg text-xs font-semibold text-[#CBD5E1] hover:text-white hover:border-[#34D399] transition-colors disabled:opacity-50"
                       >
                         <i className="fa-solid fa-file-lines" />
                         <span>Markdown</span>
@@ -1236,7 +1367,8 @@ const App: React.FC = () => {
                         type="button"
                         onClick={handleExportPdf}
                         disabled={isExportingPdf}
-                        className="flex items-center gap-1.5 px-3 py-1.5 bg-background border border-border-color rounded-lg text-xs font-semibold text-text-secondary hover:text-text-primary hover:border-accent-cyan transition-colors disabled:opacity-50"
+                        data-guide="Export all generated strategy modules into a formatted PDF deck."
+                        className="flex items-center gap-1.5 px-3 py-1.5 bg-[#05070B] border border-[#1E293B] rounded-lg text-xs font-semibold text-[#CBD5E1] hover:text-white hover:border-[#34D399] transition-colors disabled:opacity-50"
                       >
                         <i className={`fa-solid ${isExportingPdf ? 'fa-spinner fa-spin' : 'fa-file-pdf'}`} />
                         <span>{isExportingPdf ? 'Exporting...' : 'PDF'}</span>
@@ -1247,7 +1379,8 @@ const App: React.FC = () => {
                     type="button"
                     onClick={handleSendToStep2}
                     data-testid="content-compass-handoff-step2-btn"
-                    className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-extrabold bg-secondary text-[#090D16] hover:brightness-110 transition-all"
+                    data-guide="Send your finished strategy brief straight to Shopify Growth Video Idea Gen (Pipeline A Step 2)."
+                    className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-extrabold bg-[#34D399] text-[#05070B] hover:brightness-110 transition-all"
                   >
                     <span>Send Brief to Step 2</span>
                     <i className="fa-solid fa-arrow-right" />
@@ -1256,24 +1389,24 @@ const App: React.FC = () => {
               </div>
 
               {error && (
-                <div className="p-4 bg-red-950/60 border border-red-500/70 text-red-200 rounded-xl text-sm">
+                <div className="shrink-0 p-3 bg-rose-950/60 border border-rose-500/70 text-rose-200 rounded-xl text-xs sm:text-sm">
                   {error}
                 </div>
               )}
 
-              <ResultsDisplay
-                result={results[activeMode]}
-                isLoading={isLoading}
-                loadingStatus={loadingStatus}
-                operatingMode={operatingMode}
-                activeMode={activeMode}
-              />
+              <div className="flex-1 min-h-0 overflow-hidden">
+                <ResultsDisplay
+                  result={results[activeMode]}
+                  isLoading={isLoading}
+                  loadingStatus={loadingStatus}
+                  operatingMode={operatingMode}
+                  activeMode={activeMode}
+                />
+              </div>
             </div>
           </div>
         )}
-      </main>
-
-      <FooterWatermark pipeline="A" appLabel="Step 1 · Strategy & Brief Command Deck" />
+      </EcosystemHudShell>
 
       <DevSandboxModal
         appId="content-compass"
@@ -1294,9 +1427,8 @@ const App: React.FC = () => {
           existingPresets={presets}
         />
       )}
-      <FloatingActionButton onClick={() => setIsResearchPanelOpen(true)} />
       <ResearchPanel isOpen={isResearchPanelOpen} onClose={() => setIsResearchPanelOpen(false)} />
-    </div>
+    </>
   );
 };
 
